@@ -281,11 +281,18 @@ class NovelRepository:
         )
 
     async def create_conversation(
-        self, novel_id: int, *, preset: str, title: str = ""
+        self,
+        novel_id: int,
+        *,
+        preset: str,
+        title: str = "",
+        model_config: dict[str, object] | None = None,
     ) -> Conversation:
-        """登记小说下的会话，返回包含会话 ID 的目录记录。"""
+        """登记会话及其模型配置，返回创建的记录。"""
         return await self._insert(
-            Conversation(novel_id=novel_id, preset=preset, title=title)
+            Conversation(
+                novel_id=novel_id, preset=preset, title=title, model_config=model_config
+            )
         )
 
     async def get_conversation(
@@ -309,14 +316,20 @@ class NovelRepository:
             return list(await session.scalars(statement))
 
     async def update_conversation(
-        self, novel_id: int, conversation_id: str, *, title: str | None = None
+        self,
+        novel_id: int,
+        conversation_id: str,
+        *,
+        title: str | None = None,
+        model_config: dict[str, object] | None = None,
     ) -> Conversation | None:
-        """更新指定会话的标题，省略标题时返回当前目录记录。"""
+        """更新提供的字段，传入模型配置时替换整份 JSON。"""
+        changes = {"title": title, "model_config": model_config}
         return await self._update(
             Conversation,
             Conversation.novel_id == novel_id,
             Conversation.id == conversation_id,
-            **({"title": title} if title is not None else {}),
+            **{key: value for key, value in changes.items() if value is not None},
         )
 
     async def delete_setting_card(self, novel_id: int, card_id: int) -> bool:

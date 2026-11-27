@@ -89,3 +89,6 @@ class Conversation(TimestampMixin, Base):
     novel_id: Mapped[int] = mapped_column(ForeignKey("novels.id"), index=True)
     title: Mapped[str] = mapped_column(Text)
     preset: Mapped[str] = mapped_column(Text)
+    model_config: Mapped[dict[str, object] | None] = mapped_column(
+        JSON(none_as_null=True)
+    )
