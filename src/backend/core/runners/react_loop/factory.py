@@ -1,0 +1,28 @@
+"""组装写作 Agent 的 ReAct 工具循环。"""
+
+from collections.abc import Callable, Sequence
+from typing import Any
+
+from langchain.agents import create_agent
+from langchain_core.language_models import BaseChatModel
+from langchain_core.tools import BaseTool
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.graph.state import CompiledStateGraph
+
+from .middleware import CompressionMiddleware, ModelMessagesMiddleware
+from .state import WritingAgentState
+
+
+def create_writing_agent(
+    model: BaseChatModel,
+    tools: Sequence[BaseTool | Callable[..., Any] | dict[str, Any]],
+    checkpointer: BaseCheckpointSaver,
+) -> CompiledStateGraph:
+    """用指定模型、工具和保存器创建可复用的写作 Agent。"""
+    return create_agent(
+        model=model,
+        tools=tools,
+        state_schema=WritingAgentState,
+        checkpointer=checkpointer,
+        middleware=[CompressionMiddleware(), ModelMessagesMiddleware()],
+    )
