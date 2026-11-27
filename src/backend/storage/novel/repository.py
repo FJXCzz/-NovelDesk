@@ -1,13 +1,27 @@
 """小说、设定卡、卷和章的异步数据库操作。"""
 
+from collections.abc import Sequence
+from dataclasses import dataclass
 from enum import Enum
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.sql.elements import ColumnElement
 
 from ..base import Base
 from .models import Chapter, Conversation, Novel, SettingCard, Volume
+
+
+@dataclass(frozen=True)
+class ChapterOutline:
+    """用于组装上下文的章节资料，包含正文字数。"""
+
+    id: int
+    volume_id: int | None
+    position: int
+    title: str
+    outline: str
+    content_chars: int
 
 
 class _Missing(Enum):
@@ -75,13 +89,17 @@ class NovelRepository:
         async with self._session_factory() as session:
             return await session.scalar(statement)
 
-    async def list_setting_cards(self, novel_id: int) -> list[SettingCard]:
-        """按 ID 顺序列出指定小说的设定卡。"""
-        statement = (
-            select(SettingCard)
-            .where(SettingCard.novel_id == novel_id)
-            .order_by(SettingCard.id)
-        )
+    async def list_setting_cards(
+        self, novel_id: int, *, card_ids: Sequence[int] | None = None
+    ) -> list[SettingCard]:
+        """按 ID 顺序列出设定卡，可按一组 ID 筛选。"""
+        if card_ids is not None and not card_ids:
+            return []
+
+        statement = select(SettingCard).where(SettingCard.novel_id == novel_id)
+        if card_ids is not None:
+            statement = statement.where(SettingCard.id.in_(card_ids))
+        statement = statement.order_by(SettingCard.id)
         async with self._session_factory() as session:
             return list(await session.scalars(statement))
 
@@ -190,6 +208,48 @@ class NovelRepository:
         )
         async with self._session_factory() as session:
             return list(await session.scalars(statement))
+
+    async def list_chapter_outlines(self, novel_id: int) -> list[ChapterOutline]:
+        """按章序读取大纲及正文字数。"""
+        statement = (
+            select(
+                Chapter.id,
+                Chapter.volume_id,
+                Chapter.position,
+                Chapter.title,
+                Chapter.outline,
+                func.length(Chapter.content).label("content_chars"),
+            )
+            .where(Chapter.novel_id == novel_id)
+            .order_by(Chapter.position)
+        )
+        async with self._session_factory() as session:
+            rows = await session.execute(statement)
+            return [
+                ChapterOutline(
+                    id=row.id,
+                    volume_id=row.volume_id,
+                    position=row.position,
+                    title=row.title,
+                    outline=row.outline,
+                    content_chars=row.content_chars,
+                )
+                for row in rows
+            ]
+
+    async def get_chapter_contents(
+        self, novel_id: int, chapter_ids: Sequence[int]
+    ) -> dict[int, str]:
+        """批量读取指定章节的正文，以章节 ID 为键返回。"""
+        if not chapter_ids:
+            return {}
+
+        statement = select(Chapter.id, Chapter.content).where(
+            Chapter.novel_id == novel_id, Chapter.id.in_(chapter_ids)
+        )
+        async with self._session_factory() as session:
+            rows = await session.execute(statement)
+            return {row.id: row.content for row in rows}
 
     async def update_chapter(
         self,
