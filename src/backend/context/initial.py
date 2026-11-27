@@ -130,29 +130,33 @@ class InitialContextBuilder:
     async def _load_recent_prose(
         self, novel_id: int, previous: Sequence[ChapterOutline], recent_prose_chars: int
     ) -> dict[int, str]:
-        """用正文字数决定读取范围，再批量取正文并截取较早章节的末尾。"""
-        if recent_prose_chars == 0:
-            return {}
-
+        """按字数选择能完整放下的近期章节，再批量读取正文。"""
         chapter_ids: list[int] = []
         remaining = recent_prose_chars
         for chapter in reversed(previous):
-            if chapter.content_chars:
-                chapter_ids.append(chapter.id)
-                remaining -= chapter.content_chars
-                if remaining <= 0:
-                    break
+            if not chapter.content_chars:
+                continue
+            if chapter.content_chars > remaining:
+                break
+            chapter_ids.append(chapter.id)
+            remaining -= chapter.content_chars
+            if remaining == 0:
+                break
+
+        if not chapter_ids:
+            return {}
 
         contents = await self._repository.get_chapter_contents(novel_id, chapter_ids)
         recent: dict[int, str] = {}
         remaining = recent_prose_chars
         for chapter_id in chapter_ids:
-            content = contents.get(chapter_id, "")[-remaining:]
+            content = contents.get(chapter_id, "")
+            # 字数查询后正文可能被编辑，组装时按实际文本再检查一次。
+            if len(content) > remaining:
+                break
             if content:
                 recent[chapter_id] = content
                 remaining -= len(content)
-                if remaining == 0:
-                    break
         return recent
 
 
@@ -213,7 +217,7 @@ def _render_with_budget(
     for chapter in loose_chapters:
         append_chapter(chapter)
     if target is not None and target.outline.strip():
-        blocks.append((None, _chapter_block(target, "本章大纲", target.outline)))
+        blocks.append((None, _chapter_block(target, "写作目标", target.outline)))
 
     # 每个非首区块前有两个换行。可缩减的大纲总有保留的卷纲在前。
     actual_chars = sum(len(text) for _, text in blocks) + 2 * max(0, len(blocks) - 1)
