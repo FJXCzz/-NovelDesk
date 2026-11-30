@@ -1,14 +1,17 @@
 """启动 NovelDesk，并管理后端共享资源的生命周期。"""
 
+import asyncio
 import os
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
 from fastapi import FastAPI
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
 from .api.conversations import router as conversations_router
+from .application.novel import NovelApplication
+from .application.registry import NovelApplicationRegistry
 from .storage.database import create_db_engine, create_session_factory, init_db
 from .storage.novel.repository import NovelRepository
 from .storage.settings.repository import SettingsRepository
@@ -32,12 +35,26 @@ def create_app(data_dir: str | Path = "data") -> FastAPI:
                 str(directory / "checkpoints.sqlite")
             ) as checkpointer:
                 await checkpointer.setup()
-                application.state.novel_repository = NovelRepository(session_factory)
-                application.state.settings_repository = SettingsRepository(
-                    session_factory
-                )
+                novel_repository = NovelRepository(session_factory)
+                settings_repository = SettingsRepository(session_factory)
+                application.state.novel_repository = novel_repository
+                application.state.settings_repository = settings_repository
                 application.state.checkpointer = checkpointer
-                yield
+
+                def create_novel_application(novel_id: int) -> NovelApplication:
+                    return NovelApplication(
+                        novel_id, novel_repository, settings_repository, checkpointer
+                    )
+
+                registry = NovelApplicationRegistry(create_novel_application)
+                application.state.novel_applications = registry
+                cleanup = asyncio.create_task(registry.run_cleanup())
+                try:
+                    yield
+                finally:
+                    cleanup.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await cleanup
         finally:
             await engine.dispose()
 

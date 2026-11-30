@@ -4,8 +4,9 @@ import json
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -29,20 +30,25 @@ class SendMessageRequest(BaseModel):
     model_options: dict[str, object] | None = Field(default=None, alias="model_config")
 
 
-def _application(request: Request, novel_id: int) -> NovelApplication:
-    """用后端启动时准备的共享资源构造应用对象。"""
-    state = request.app.state
-    return NovelApplication(
-        novel_id, state.novel_repository, state.settings_repository, state.checkpointer
-    )
+async def _application(
+    request: Request, novel_id: int
+) -> AsyncGenerator[NovelApplication, None]:
+    """借用应用实例，直到 FastAPI 完成整个响应。"""
+    registry = request.app.state.novel_applications
+    with registry.borrow(novel_id) as application:
+        yield application
+
+
+ApplicationDependency = Annotated[
+    NovelApplication, Depends(_application, scope="request")
+]
 
 
 @router.post("")
 async def start_conversation(
-    novel_id: int, body: StartConversationRequest, request: Request
+    body: StartConversationRequest, application: ApplicationDependency
 ) -> StreamingResponse:
     """新建会话并流式返回首轮回复。"""
-    application = _application(request, novel_id)
     events = application.start_conversation(
         body.text,
         preset_id=body.preset_id,
@@ -55,10 +61,9 @@ async def start_conversation(
 
 @router.post("/{conversation_id}/messages")
 async def send_message(
-    novel_id: int, conversation_id: str, body: SendMessageRequest, request: Request
+    conversation_id: str, body: SendMessageRequest, application: ApplicationDependency
 ) -> StreamingResponse:
     """流式回复已有会话的新消息。"""
-    application = _application(request, novel_id)
     events = application.send_message(
         conversation_id, body.text, model_config=body.model_options
     )
@@ -67,11 +72,11 @@ async def send_message(
 
 @router.get("/{conversation_id}/messages")
 async def get_history(
-    novel_id: int, conversation_id: str, request: Request
+    conversation_id: str, application: ApplicationDependency
 ) -> list[ChatMessage]:
     """返回聊天区可以展示的历史消息。"""
     try:
-        return await _application(request, novel_id).get_history(conversation_id)
+        return await application.get_history(conversation_id)
     except ConversationNotFoundError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
 
