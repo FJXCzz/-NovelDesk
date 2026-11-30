@@ -1,7 +1,7 @@
 """按小说复用应用实例，并回收长时间闲置的实例。"""
 
 import asyncio
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from time import monotonic
@@ -32,7 +32,7 @@ class NovelApplicationRegistry:
         self._entries: dict[int, _Entry] = {}
 
     @contextmanager
-    def borrow(self, novel_id: int) -> Iterator[NovelApplication]:
+    def borrow(self, novel_id: int) -> Generator[NovelApplication, None, None]:
         """借用指定小说的应用实例，结束请求时归还。"""
         entry = self._entries.get(novel_id)
         if entry is None:
