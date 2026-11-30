@@ -1,0 +1,231 @@
+"""小说会话的 HTTP 接口和 SSE 编码。"""
+
+import json
+import logging
+from collections.abc import AsyncGenerator
+from contextlib import aclosing
+
+from anyio import CancelScope
+from fastapi import APIRouter, HTTPException, Response, status
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, ConfigDict, Field
+from starlette.types import Receive, Scope, Send
+
+from ...application.conversation_types import ChatEvent, ChatMessage
+from ...application.novel import (
+    ConversationBusyError,
+    ConversationNotFoundError,
+    NovelNotFoundError,
+)
+from .dependencies import ApplicationDependency
+
+router = APIRouter(prefix="/novels/{novel_id}/conversations")
+logger = logging.getLogger(__name__)
+
+_SSE_CONTENT = {
+    "text/event-stream": {
+        "schema": {
+            "type": "string",
+            "description": (
+                "先发送 conversation 事件提供 conversation_id，随后用 text 事件发送文字片段。"
+                "成功时以 done 收尾，流开始后生成失败时发送带 message 的 error 事件。"
+            ),
+        },
+    },
+}
+
+
+class StartConversationRequest(BaseModel):
+    text: str
+    preset_id: str
+    model_options: dict[str, object] = Field(alias="model_config")
+    target_chapter_id: int | None = None
+    setting_card_ids: list[int] = Field(default_factory=list)
+
+
+class SendMessageRequest(BaseModel):
+    text: str
+    model_options: dict[str, object] | None = Field(default=None, alias="model_config")
+
+
+class ConversationSummary(BaseModel):
+    """会话选择列表所需的信息。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    title: str
+    preset: str
+    created_at: str
+    updated_at: str
+
+
+@router.get(
+    "",
+    summary="列出会话",
+    description="按更新时间倒序返回指定小说的会话目录。小说存在但没有会话时返回空列表。",
+    response_description="会话目录。",
+    responses={
+        404: {"description": "找不到小说。"},
+    },
+)
+async def list_conversations(
+    application: ApplicationDependency,
+) -> list[ConversationSummary]:
+    """列出当前小说的会话目录。"""
+    try:
+        conversations = await application.list_conversations()
+    except NovelNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    return [ConversationSummary.model_validate(row) for row in conversations]
+
+
+@router.post(
+    "",
+    response_class=StreamingResponse,
+    summary="创建会话并发送首条消息",
+    description="按所选预设准备小说资料与提示词，登记会话后用 SSE 返回首轮回复。",
+    response_description="首轮回复的 SSE 事件流。",
+    responses={
+        200: {"content": _SSE_CONTENT},
+        400: {"description": "消息、预设、模型配置或首轮资料无法使用。"},
+        404: {"description": "找不到小说。"},
+        409: {"description": "小说或会话正在处理。"},
+    },
+)
+async def start_conversation(
+    body: StartConversationRequest, application: ApplicationDependency
+) -> StreamingResponse:
+    """新建会话并流式返回首轮回复。"""
+    events = application.start_conversation(
+        body.text,
+        preset_id=body.preset_id,
+        model_config=body.model_options,
+        target_chapter_id=body.target_chapter_id,
+        setting_card_ids=body.setting_card_ids,
+    )
+    return await _stream_response(events)
+
+
+@router.post(
+    "/{conversation_id}/messages",
+    response_class=StreamingResponse,
+    summary="发送会话消息",
+    description="向已有会话发送新消息。可以传入本次模型配置，省略时使用会话已保存的配置。",
+    response_description="续聊回复的 SSE 事件流。",
+    responses={
+        200: {"content": _SSE_CONTENT},
+        400: {"description": "消息、模型配置或会话历史无法使用。"},
+        404: {"description": "找不到当前小说下的会话。"},
+        409: {"description": "小说或会话正在处理。"},
+    },
+)
+async def send_message(
+    conversation_id: str, body: SendMessageRequest, application: ApplicationDependency
+) -> StreamingResponse:
+    """流式回复已有会话的新消息。"""
+    events = application.send_message(
+        conversation_id, body.text, model_config=body.model_options
+    )
+    return await _stream_response(events)
+
+
+@router.get(
+    "/{conversation_id}/messages",
+    summary="读取聊天历史",
+    description="读取会话已保存的用户消息和助手文本。会话存在但尚无检查点时返回空列表。",
+    response_description="按会话顺序排列的聊天消息。",
+    responses={
+        404: {"description": "找不到当前小说下的会话。"},
+    },
+)
+async def get_history(
+    conversation_id: str, application: ApplicationDependency
+) -> list[ChatMessage]:
+    """返回聊天区可以展示的历史消息。"""
+    try:
+        return await application.get_history(conversation_id)
+    except ConversationNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@router.delete(
+    "/{conversation_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="删除会话",
+    description="删除会话检查点和会话目录记录。该会话正在生成或删除时返回冲突。",
+    response_description="会话已删除，响应体为空。",
+    responses={
+        404: {"description": "找不到当前小说下的会话。"},
+        409: {"description": "小说正在删除，或会话正在生成或删除。"},
+    },
+)
+async def delete_conversation(
+    conversation_id: str, application: ApplicationDependency
+) -> Response:
+    try:
+        await application.delete_conversation(conversation_id)
+    except ConversationNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except ConversationBusyError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+class ConversationStreamingResponse(StreamingResponse):
+    """在响应结束或断开后关闭 Agent 的事件流。"""
+
+    def __init__(
+        self,
+        content: AsyncGenerator[str, None],
+        events: AsyncGenerator[ChatEvent, None],
+    ) -> None:
+        super().__init__(
+            content,
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache"},
+        )
+        self._events = events
+        self._content = content
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            # 连接取消时也要执行生成器的 finally，释放会话运行标记。
+            with CancelScope(shield=True):
+                await self._content.aclose()
+                # 编码器可能尚未启动，仍需主动关闭已经取过首个事件的业务生成器。
+                await self._events.aclose()
+
+
+async def _stream_response(
+    events: AsyncGenerator[ChatEvent, None],
+) -> StreamingResponse:
+    """先处理会话准备错误，再开启事件流。"""
+    # 先推进业务生成器，准备阶段的错误还能用 HTTP 状态码返回。
+    try:
+        first = await anext(events)
+    except (ConversationNotFoundError, NovelNotFoundError) as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except ConversationBusyError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+    async def encode_events() -> AsyncGenerator[str, None]:
+        async with aclosing(events):
+            yield _sse(first)
+            try:
+                async for event in events:
+                    yield _sse(event)
+            except Exception:
+                logger.exception("生成会话回复失败")
+                yield _sse({"type": "error", "message": "生成失败，请重试。"})
+
+    return ConversationStreamingResponse(encode_events(), events)
+
+
+def _sse(event: ChatEvent | dict[str, str]) -> str:
+    """将一个聊天事件编码成一条 SSE 消息。"""
+    return f"data: {json.dumps(event, ensure_ascii=False)}\n\n"

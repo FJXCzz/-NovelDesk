@@ -9,7 +9,11 @@ from pathlib import Path
 from fastapi import FastAPI
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
-from .api.conversations import router as conversations_router
+from .api.novels.chapters import router as chapters_router
+from .api.novels.conversations import router as conversations_router
+from .api.novels.projects import router as projects_router
+from .api.novels.setting_cards import router as setting_cards_router
+from .api.novels.volumes import router as volumes_router
 from .application.novel import NovelApplication
 from .application.registry import NovelApplicationRegistry
 from .storage.database import create_db_engine, create_session_factory, init_db
@@ -46,6 +50,7 @@ def create_app(data_dir: str | Path = "data") -> FastAPI:
                         novel_id, novel_repository, settings_repository, checkpointer
                     )
 
+                # 实例与运行标记是进程内共享的。使用一个 worker 才能协调生成与删除。
                 registry = NovelApplicationRegistry(create_novel_application)
                 application.state.novel_applications = registry
                 cleanup = asyncio.create_task(registry.run_cleanup())
@@ -59,7 +64,11 @@ def create_app(data_dir: str | Path = "data") -> FastAPI:
             await engine.dispose()
 
     application = FastAPI(title="NovelDesk", lifespan=lifespan)
+    application.include_router(projects_router)
     application.include_router(conversations_router)
+    application.include_router(setting_cards_router)
+    application.include_router(volumes_router)
+    application.include_router(chapters_router)
     return application
 
 

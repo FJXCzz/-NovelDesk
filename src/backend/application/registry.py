@@ -12,7 +12,9 @@ from .novel import NovelApplication
 @dataclass
 class _Entry:
     application: NovelApplication
+    # 使用单调时钟记最后一次归还的时间，系统时间调整不影响回收。
     last_used_at: float
+    # 同一实例可以同时借给多个请求，在用时跳过回收。
     active_requests: int = 0
 
 
@@ -26,9 +28,13 @@ class NovelApplicationRegistry:
         idle_seconds: float = 900,
         scan_interval_seconds: float = 60,
     ) -> None:
+        # 缓存未命中时，工厂按小说 ID 创建应用实例。
         self._create_application = create_application
+        # 从最后一次归还算起，达到这段闲置时间才可回收。
         self._idle_seconds = idle_seconds
+        # 后台回收任务的扫描间隔。
         self._scan_interval_seconds = scan_interval_seconds
+        # 键是小说 ID，值包含应用实例与它的借用状态。
         self._entries: dict[int, _Entry] = {}
 
     @contextmanager

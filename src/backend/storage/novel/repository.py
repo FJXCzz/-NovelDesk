@@ -13,6 +13,16 @@ from .models import Chapter, Conversation, Novel, SettingCard, Volume
 
 
 @dataclass(frozen=True)
+class ChapterSummary:
+    """章节目录条目。"""
+
+    id: int
+    volume_id: int | None
+    position: int
+    title: str
+
+
+@dataclass(frozen=True)
 class ChapterOutline:
     """用于组装上下文的章节资料，包含正文字数。"""
 
@@ -208,6 +218,28 @@ class NovelRepository:
         )
         async with self._session_factory() as session:
             return list(await session.scalars(statement))
+
+    async def list_chapter_summaries(self, novel_id: int) -> list[ChapterSummary]:
+        """只查询章节目录所需的字段。"""
+        statement = (
+            select(Chapter.id, Chapter.volume_id, Chapter.position, Chapter.title)
+            .where(Chapter.novel_id == novel_id)
+            .order_by(Chapter.position)
+        )
+        async with self._session_factory() as session:
+            rows = await session.execute(statement)
+            return [
+                ChapterSummary(row.id, row.volume_id, row.position, row.title)
+                for row in rows
+            ]
+
+    async def get_chapter_outline(self, novel_id: int, chapter_id: int) -> str | None:
+        """只读取指定章节的大纲。"""
+        statement = select(Chapter.outline).where(
+            Chapter.novel_id == novel_id, Chapter.id == chapter_id
+        )
+        async with self._session_factory() as session:
+            return await session.scalar(statement)
 
     async def list_chapter_outlines(self, novel_id: int) -> list[ChapterOutline]:
         """按章序读取大纲及正文字数。"""
