@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from sqlalchemy import delete
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -30,3 +31,9 @@ class SettingsRepository:
         ).returning(Setting)
         async with self._session_factory.begin() as session:
             return (await session.scalars(statement)).one()
+
+    async def delete_setting(self, key: str) -> bool:
+        """按键删除设置，返回是否删到了记录。"""
+        statement = delete(Setting).where(Setting.key == key).returning(Setting.key)
+        async with self._session_factory.begin() as session:
+            return (await session.scalar(statement)) is not None
