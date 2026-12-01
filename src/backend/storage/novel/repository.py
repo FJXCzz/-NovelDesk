@@ -409,6 +409,18 @@ class NovelRepository:
             **{key: value for key, value in changes.items() if value is not None},
         )
 
+    async def has_model_profile_reference(self, profile_id: int) -> bool:
+        """检查任意小说的会话是否仍引用这套模型配置。"""
+        statement = (
+            select(Conversation.id)
+            .where(
+                Conversation.model_config["model_profile_id"].as_integer() == profile_id
+            )
+            .limit(1)
+        )
+        async with self._session_factory() as session:
+            return await session.scalar(statement) is not None
+
     async def delete_setting_card(self, novel_id: int, card_id: int) -> bool:
         """删除指定小说下的设定卡，返回是否找到并删除了记录。"""
         statement = (

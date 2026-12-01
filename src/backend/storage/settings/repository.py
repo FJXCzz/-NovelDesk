@@ -1,39 +1,157 @@
-"""全局设置的数据库读写。"""
+"""按行管理模型配置和提示词版本。"""
 
-from typing import Any
-
-from sqlalchemy import delete
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from .models import Setting
+from .models import ModelProfileRow, PromptVersionRow
 
 
-class SettingsRepository:
-    """按键读取和保存全局设置。"""
-
+class ModelProfileRepository:
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
-        """接收应用共享的异步数据库会话工厂。"""
         self._session_factory = session_factory
 
-    async def get_setting(self, key: str) -> Setting | None:
-        """按键读取设置，查不到时返回 None。"""
+    async def list_profiles(self) -> list[ModelProfileRow]:
         async with self._session_factory() as session:
-            return await session.get(Setting, key)
+            return list(
+                await session.scalars(
+                    select(ModelProfileRow).order_by(ModelProfileRow.id)
+                )
+            )
 
-    async def set_setting(self, key: str, value: Any) -> Setting:
-        """新增设置或替换同键的 JSON 值，返回保存后的记录。"""
-        new_setting = insert(Setting).values(key=key, value=value)
-        # 由 SQLite 在一条语句里处理新增和同键替换。
-        statement = new_setting.on_conflict_do_update(
-            index_elements=[Setting.key],
-            set_={"value": new_setting.excluded.value},
-        ).returning(Setting)
-        async with self._session_factory.begin() as session:
-            return (await session.scalars(statement)).one()
+    async def get(self, profile_id: int) -> ModelProfileRow | None:
+        async with self._session_factory() as session:
+            return await session.get(ModelProfileRow, profile_id)
 
-    async def delete_setting(self, key: str) -> bool:
-        """按键删除设置，返回是否删到了记录。"""
-        statement = delete(Setting).where(Setting.key == key).returning(Setting.key)
+    async def get_default(self) -> ModelProfileRow | None:
+        async with self._session_factory() as session:
+            return await session.scalar(
+                select(ModelProfileRow).where(ModelProfileRow.is_default.is_(True))
+            )
+
+    async def create(self, values: dict[str, object]) -> int:
         async with self._session_factory.begin() as session:
-            return (await session.scalar(statement)) is not None
+            row = ModelProfileRow(**values)
+            session.add(row)
+            await session.flush()
+            return row.id
+
+    async def update(self, profile_id: int, values: dict[str, object]) -> bool:
+        statement = (
+            update(ModelProfileRow)
+            .where(ModelProfileRow.id == profile_id)
+            .values(**values)
+        )
+        async with self._session_factory.begin() as session:
+            return (
+                await session.scalar(statement.returning(ModelProfileRow.id))
+            ) is not None
+
+    async def set_default(self, profile_id: int) -> bool:
+        async with self._session_factory.begin() as session:
+            # 以写入开始事务。若目标不存在，回滚对旧默认的修改。
+            await session.execute(
+                update(ModelProfileRow)
+                .where(ModelProfileRow.is_default.is_(True))
+                .values(is_default=False)
+            )
+            updated = await session.scalar(
+                update(ModelProfileRow)
+                .where(ModelProfileRow.id == profile_id)
+                .values(is_default=True)
+                .returning(ModelProfileRow.id)
+            )
+            if updated is None:
+                await session.rollback()
+                return False
+            return True
+
+    async def delete(self, profile_id: int) -> bool:
+        statement = delete(ModelProfileRow).where(ModelProfileRow.id == profile_id)
+        async with self._session_factory.begin() as session:
+            return (
+                await session.scalar(statement.returning(ModelProfileRow.id))
+            ) is not None
+
+
+class PromptVersionRepository:
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+        self._session_factory = session_factory
+
+    async def list_versions(self, preset_id: str) -> list[PromptVersionRow]:
+        statement = (
+            select(PromptVersionRow)
+            .where(PromptVersionRow.preset_id == preset_id)
+            .order_by(PromptVersionRow.version_id)
+        )
+        async with self._session_factory() as session:
+            return list(await session.scalars(statement))
+
+    async def get(self, preset_id: str, version_id: str) -> PromptVersionRow | None:
+        async with self._session_factory() as session:
+            return await session.get(PromptVersionRow, (preset_id, version_id))
+
+    async def get_default(self, preset_id: str) -> PromptVersionRow | None:
+        statement = select(PromptVersionRow).where(
+            PromptVersionRow.preset_id == preset_id,
+            PromptVersionRow.is_default.is_(True),
+        )
+        async with self._session_factory() as session:
+            return await session.scalar(statement)
+
+    async def save(
+        self, preset_id: str, version_id: str, *, name: str, content: str
+    ) -> None:
+        statement = insert(PromptVersionRow).values(
+            preset_id=preset_id, version_id=version_id, name=name, content=content
+        )
+        statement = statement.on_conflict_do_update(
+            index_elements=[PromptVersionRow.preset_id, PromptVersionRow.version_id],
+            set_={
+                "name": statement.excluded.name,
+                "content": statement.excluded.content,
+            },
+        )
+        async with self._session_factory.begin() as session:
+            await session.execute(statement)
+
+    async def set_default(self, preset_id: str, version_id: str) -> bool:
+        async with self._session_factory.begin() as session:
+            await session.execute(
+                update(PromptVersionRow)
+                .where(
+                    PromptVersionRow.preset_id == preset_id,
+                    PromptVersionRow.is_default.is_(True),
+                )
+                .values(is_default=False)
+            )
+            updated = await session.scalar(
+                update(PromptVersionRow)
+                .where(
+                    PromptVersionRow.preset_id == preset_id,
+                    PromptVersionRow.version_id == version_id,
+                )
+                .values(is_default=True)
+                .returning(PromptVersionRow.version_id)
+            )
+            if updated is None:
+                await session.rollback()
+                return False
+            return True
+
+    async def delete_non_default(self, preset_id: str, version_id: str) -> bool | None:
+        """返回 True 表示已删除，False 表示仍为默认，None 表示不存在。"""
+        statement = (
+            delete(PromptVersionRow)
+            .where(
+                PromptVersionRow.preset_id == preset_id,
+                PromptVersionRow.version_id == version_id,
+                PromptVersionRow.is_default.is_(False),
+            )
+            .returning(PromptVersionRow.version_id)
+        )
+        async with self._session_factory.begin() as session:
+            if await session.scalar(statement) is not None:
+                return True
+            row = await session.get(PromptVersionRow, (preset_id, version_id))
+            return None if row is None else False

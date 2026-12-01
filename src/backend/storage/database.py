@@ -52,9 +52,3 @@ async def init_db(engine: AsyncEngine) -> None:
     async with engine.begin() as connection:
         # create_all 是同步方法，通过异步连接的 run_sync 执行。
         await connection.run_sync(Base.metadata.create_all)
-        # create_all 只负责建表，已有会话表需要单独补上模型配置列。
-        columns = await connection.exec_driver_sql("PRAGMA table_info(conversations)")
-        if not any(column.name == "model_config" for column in columns):
-            await connection.exec_driver_sql(
-                "ALTER TABLE conversations ADD COLUMN model_config JSON"
-            )

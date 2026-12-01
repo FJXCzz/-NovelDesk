@@ -16,7 +16,7 @@ class CompressionMiddleware(AgentMiddleware):
     def before_model(
         self, state: WritingAgentState, runtime: Runtime
     ) -> dict[str, CompressionRecord] | None:
-        """给首次运行和没有该字段的旧检查点补齐空记录。"""
+        """首次运行时初始化压缩记录。"""
         if "compression" not in state:
             return {"compression": {"summary": None, "through_message_id": None}}
         return None

@@ -17,6 +17,7 @@ from ...application.novel import (
     ConversationNotFoundError,
     NovelNotFoundError,
 )
+from ...application.settings.model_profiles import Effort, ProfileId
 from ...context.attachments import MAX_ATTACHMENTS, ChatAttachment
 from ...context.initial import (
     DEFAULT_INITIAL_CONTEXT_MAX_CHARS,
@@ -42,9 +43,12 @@ _SSE_CONTENT = {
 
 
 class StartConversationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     text: str
     preset_id: str
-    model_options: dict[str, object] = Field(alias="model_config")
+    model_profile_id: ProfileId | None = None
+    reasoning_effort: Effort | None = None
     target_chapter_id: int | None = None
     setting_card_ids: list[int] = Field(default_factory=list)
     max_chars: int = Field(
@@ -60,8 +64,14 @@ class StartConversationRequest(BaseModel):
 
 
 class SendMessageRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     text: str
-    model_options: dict[str, object] | None = Field(default=None, alias="model_config")
+    model_profile_id: ProfileId | None = None
+    reasoning_effort: Effort | None = Field(
+        default=None,
+        description="省略时保留同一配置的覆盖，传 null 恢复所选配置默认值。",
+    )
     attachments: list[ChatAttachment] = Field(
         default_factory=list,
         max_length=MAX_ATTACHMENTS,
@@ -79,6 +89,8 @@ class ConversationSummary(BaseModel):
     preset: str
     created_at: str
     updated_at: str
+    model_profile_id: int | None = None
+    reasoning_effort: str | None = None
 
 
 @router.get(
@@ -98,7 +110,14 @@ async def list_conversations(
         conversations = await application.list_conversations()
     except NovelNotFoundError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
-    return [ConversationSummary.model_validate(row) for row in conversations]
+    summaries = []
+    for row in conversations:
+        summary = ConversationSummary.model_validate(row)
+        if row.model_config is not None:
+            summary.model_profile_id = row.model_config.get("model_profile_id")
+            summary.reasoning_effort = row.model_config.get("reasoning_effort")
+        summaries.append(summary)
+    return summaries
 
 
 @router.post(
@@ -121,7 +140,8 @@ async def start_conversation(
     events = application.start_conversation(
         body.text,
         preset_id=body.preset_id,
-        model_config=body.model_options,
+        model_profile_id=body.model_profile_id,
+        reasoning_effort=body.reasoning_effort,
         target_chapter_id=body.target_chapter_id,
         setting_card_ids=body.setting_card_ids,
         max_chars=body.max_chars,
@@ -134,7 +154,7 @@ async def start_conversation(
     "/{conversation_id}/messages",
     response_class=StreamingResponse,
     summary="发送会话消息",
-    description="向已有会话发送新消息，可引用小说资料。省略模型配置时使用会话已保存的配置。",
+    description="向已有会话发送新消息，可引用资料、切换模型配置或覆盖思考程度。",
     response_description="续聊回复的 SSE 事件流。",
     responses={
         200: {"content": _SSE_CONTENT},
@@ -150,7 +170,9 @@ async def send_message(
     events = application.send_message(
         conversation_id,
         body.text,
-        model_config=body.model_options,
+        model_profile_id=body.model_profile_id,
+        reasoning_effort=body.reasoning_effort,
+        effort_given="reasoning_effort" in body.model_fields_set,
         attachments=body.attachments,
     )
     return await _stream_response(events)

@@ -1,0 +1,19 @@
+# 设置 API
+
+全局设置路由位于 `/settings`。模型配置接口见 [模型配置](../README.md#全局模型配置)。
+
+## 提示词版本
+
+`preset_id` 为 `brainstorm`、`outline` 或 `prose`。版本 ID 在单个预设内唯一，例如 `v0`。
+
+| 接口 | 用途 |
+| --- | --- |
+| `GET /settings/prompts/{preset_id}` | 返回全部 `versions` 和当前 `default_version`。 |
+| `GET /settings/prompts/{preset_id}/{version_id}` | 返回指定版本的 `name` 和 `content`。 |
+| `PUT /settings/prompts/{preset_id}/{version_id}` | 传入 `name` 和 `content`，按版本 ID 新建或修改。 |
+| `PUT /settings/prompts/{preset_id}/{version_id}/default` | 将已有版本设为默认，无需请求体。 |
+| `DELETE /settings/prompts/{preset_id}/{version_id}` | 删除非默认版本。 |
+
+写入成功返回更新后的版本集合和默认 ID。未知预设或版本返回 `404`，名称或正文为空白返回 `422`。删除默认版本返回 `409`，应先选择新的默认版本。
+
+默认选择和提示词编辑应用于之后新建的会话。已有会话从检查点恢复开聊时保存的系统提示词，删除版本后也能继续使用该历史。

@@ -13,6 +13,12 @@
 | `POST /novels/{novel_id}/conversations/{conversation_id}/messages` | 用 SSE 返回续聊回复。 |
 | `GET /novels/{novel_id}/conversations/{conversation_id}/messages` | 返回已保存的聊天消息及用户消息的引用标签。 |
 
+## 聊天模型选择
+
+首次发送可传整数 `model_profile_id` 和 `reasoning_effort`。省略配置 ID 时，后端选用并记住当时的全局默认配置。续聊省略这两个字段时沿用已保存的选择，切换配置 ID 时原来的思考程度覆盖清除。传 `reasoning_effort: null` 可恢复所选配置的默认思考程度。会话列表返回这两个字段，便于恢复模型选择。会话始终按配置 ID 读取模型。
+
+全局配置的读写见 [模型配置 API](../README.md#全局模型配置)。显式指定的思考程度必须在所选配置的支持列表内。没有可用默认时，用户需要先设置默认或在新会话选择一套配置。
+
 ## 首次发送的资料预算
 
 首次发送可传 `max_chars` 和 `recent_prose_chars`。默认分别为 100,000 和 10,000 字符。`max_chars` 必须大于 0，限制首轮小说资料的总长度。`recent_prose_chars` 必须大于等于 0，只对正文模式有效，设为 `0` 时前文只使用大纲。省略字段时使用对应的后端默认值。
@@ -95,20 +101,19 @@ data: {"type":"canvas_proposal","phase":"ready","proposal_id":"p1","kind":"chapt
 
 ## 画布选区改写
 
-`POST /novels/{novel_id}/rewrite` 用于画布上的「AI 改写」。请求带用户指令、选区和本次模型配置。可选的 `context` 提供相邻正文或当前整份短资料。
+`POST /novels/{novel_id}/rewrite` 用于画布上的「AI 改写」。请求带用户指令和选区。后端使用当前全局默认模型。可选的 `context` 提供相邻正文或当前整份短资料。
 
 ```json
 {
   "instruction": "把这句写得紧张一点",
   "selected_text": "他推门走进屋里。",
-  "context": "前文是楼道忽然停电，后文是屋里响起了钟声。",
-  "model_config": {"model": "your-model", "model_provider": "openai"}
+  "context": "前文是楼道忽然停电，后文是屋里响起了钟声。"
 }
 ```
 
 成功返回 `200` 与 `{"replacement_text":"他的手停在门把上。"}`。响应为普通 JSON，画布收到后可预览，再由用户决定是否应用和保存。接口通过一次模型调用生成建议，聊天历史和小说资料由原有接口管理。
 
-配置格式错误返回 `400`，小说不存在返回 `404`，缺少必填字段或指令、选区为空白返回 `422`，模型调用或结果解析失败返回 `502`。模型密钥沿用后端运行时配置。
+全局默认模型未设置或无法使用时返回 `400`，小说不存在返回 `404`，缺少必填字段或指令、选区为空白返回 `422`，模型调用或结果解析失败返回 `502`。模型密钥沿用后端运行时配置。
 
 ## 小说资料管理
 
