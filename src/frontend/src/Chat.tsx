@@ -1,0 +1,468 @@
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  ArrowUp, BookOpen, LoaderCircle, MessageCircle, PanelLeft, Paperclip, Plus, Trash2, X,
+} from 'lucide-react'
+import Markdown from 'react-markdown'
+import { api, errorText, novelPath } from './api'
+import { streamChat, type ProposalEvent } from './stream'
+import {
+  kinds, kindKeys, presets, type Attachment, type Card, type Chapter, type Conversation,
+  type Kind, type Message, type Novel, type Preset, type ProfileCatalog, type Volume,
+} from './types'
+import { Feedback, IconButton } from './ui'
+import './chat.css'
+
+type ModelSelection = { profile?: number; effort?: string | null }
+type Reply = { messages: Message[]; running: boolean; error?: string }
+const EMPTY_MESSAGES: Message[] = []
+const MAX_ATTACHMENTS = 12
+
+function selectionKey(id: string | null) {
+  return id ?? 'new'
+}
+
+function attachmentKey(item: Attachment) {
+  if (item.draft) return item.kind + ':' + item.draft.proposal_id + ':' + item.draft.item_index
+  return item.kind + ':' + (item.resource_id ?? '')
+}
+
+export function Chat({
+  novel, novels, chooseNovel, selected, select, attachments, setAttachments,
+  proposal, finish, openAttachment,
+}: {
+  novel: Novel
+  novels: Novel[]
+  chooseNovel: (id: number) => void
+  selected: string | null
+  select: (id: string | null) => void
+  attachments: Attachment[]
+  setAttachments: (items: Attachment[]) => void
+  proposal: (event: ProposalEvent) => void
+  finish: (ids: Set<string>) => void
+  openAttachment: (item: Attachment) => void
+}) {
+  const client = useQueryClient()
+  const [navigation, setNavigation] = useState(true)
+  const [texts, setTexts] = useState<Record<string, string>>({})
+  const [preset, setPreset] = useState<Preset>('brainstorm')
+  const [chapter, setChapter] = useState('')
+  const [cardIds, setCardIds] = useState<number[]>([])
+  const [budget, setBudget] = useState(100000)
+  const [recent, setRecent] = useState(10000)
+  const [selections, setSelections] = useState<Record<string, ModelSelection>>({})
+  const [replies, setReplies] = useState<Record<string, Reply>>({})
+  const [errors, setErrors] = useState<Record<string, unknown>>({})
+  const [deleting, setDeleting] = useState<string | null>(null)
+  const [pickerOpen, setPickerOpen] = useState(false)
+
+  const controllers = useRef(new Map<string, AbortController>())
+  const mounted = useRef(false)
+  const scroll = useRef<HTMLDivElement>(null)
+  const followOutput = useRef(true)
+  const lastShown = useRef<string | null>(selected)
+  const latest = useRef({ selected, attachments, setAttachments })
+  latest.current = { selected, attachments, setAttachments }
+
+  const root = novelPath(novel.id)
+  const key = selectionKey(selected)
+  const reply = replies[key]
+  const text = texts[key] ?? ''
+  const locked = !!reply?.running
+  const novelsKey = ['novel', novel.id] as const
+  const conversations = useQuery({
+    queryKey: [...novelsKey, 'conversations'],
+    queryFn: () => api<Conversation[]>(root + '/conversations'),
+  })
+  const history = useQuery({
+    queryKey: [...novelsKey, 'history', selected],
+    queryFn: () => api<Message[]>(root + '/conversations/' + selected + '/messages'),
+    enabled: selected !== null && !locked,
+  })
+  const profiles = useQuery({
+    queryKey: ['profiles'], queryFn: () => api<ProfileCatalog>('/settings/model-profiles'),
+  })
+  const cards = useQuery({
+    queryKey: [...novelsKey, 'cards'], queryFn: () => api<Card[]>(root + '/setting-cards'),
+    enabled: !selected && preset !== 'brainstorm',
+  })
+  const chapters = useQuery({
+    queryKey: [...novelsKey, 'chapters'], queryFn: () => api<Chapter[]>(root + '/chapters'),
+    enabled: !selected && preset === 'prose',
+  })
+
+  const row = conversations.data?.find((item) => item.id === selected)
+  const selection = selections[key] ?? {}
+  const profileId = selection.profile ?? row?.model_profile_id ?? profiles.data?.default_profile_id
+  const profile = profileId == null ? undefined : profiles.data?.profiles[profileId]
+  const changedModel = selection.profile !== undefined && selection.profile !== row?.model_profile_id
+  const effort = selection.effort !== undefined ? selection.effort : changedModel ? null : row?.reasoning_effort
+  const messages = reply?.messages ?? history.data ?? EMPTY_MESSAGES
+  const canSubmit = !locked && (!selected || !!reply || history.isSuccess) && !!text.trim()
+
+  useEffect(() => {
+    mounted.current = true
+    const active = controllers.current
+    return () => {
+      mounted.current = false
+      for (const controller of active.values()) controller.abort()
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    if (lastShown.current !== selected) {
+      lastShown.current = selected
+      followOutput.current = true
+    }
+    if (followOutput.current && scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight
+  }, [messages, selected])
+
+  function changeConversation(id: string | null) {
+    if (id === selected) return
+    latest.current = { ...latest.current, selected: id }
+    setAttachments([])
+    setPickerOpen(false)
+    select(id)
+  }
+
+  function updateSelection(value: ModelSelection) {
+    setSelections((old) => ({ ...old, [key]: value }))
+  }
+
+  function clearReply(id: string) {
+    setReplies((old) => {
+      const next = { ...old }
+      delete next[id]
+      return next
+    })
+  }
+
+  async function savedMessages(id: string) {
+    const queryKey = [...novelsKey, 'history', id]
+    await client.cancelQueries({ queryKey, exact: true })
+    return client.fetchQuery({
+      queryKey,
+      queryFn: () => api<Message[]>(root + '/conversations/' + id + '/messages'),
+      staleTime: 0,
+    })
+  }
+
+  async function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!canSubmit || controllers.current.has(key)) return
+    const message = text.trim()
+    setErrors((old) => ({ ...old, [key]: null }))
+    if (!selected && preset === 'prose' && !chapters.data?.some((item) => item.id === Number(chapter))) {
+      setErrors((old) => ({ ...old, [key]: new Error('请选择目标章节。') }))
+      return
+    }
+    if (!profile) {
+      setErrors((old) => ({ ...old, [key]: new Error('请先在设置中添加并选择模型。') }))
+      return
+    }
+
+    const controller = new AbortController()
+    const sentAttachments = selected ? attachments : []
+    const userMessage: Message = { role: 'user', text: message, attachments: sentAttachments }
+    const optimistic: Message[] = [...messages, userMessage, { role: 'assistant', text: '' }]
+    const body = {
+      text: message,
+      ...(changedModel ? { model_profile_id: profileId } : {}),
+      ...(selection.effort !== undefined ? { reasoning_effort: selection.effort } : {}),
+      ...(selected ? { attachments: sentAttachments } : {
+        preset_id: preset,
+        target_chapter_id: preset === 'prose' ? Number(chapter) : null,
+        setting_card_ids: preset === 'brainstorm' ? [] : cardIds,
+        max_chars: budget,
+        recent_prose_chars: preset === 'prose' ? recent : 10000,
+      }),
+    }
+    const path = selected ? root + '/conversations/' + selected + '/messages' : root + '/conversations'
+    let thread = key
+    let accepted = false
+    const proposalIds = new Set<string>()
+    controllers.current.set(key, controller)
+    setReplies((old) => ({ ...old, [key]: { messages: optimistic, running: true } }))
+    setTexts((old) => ({ ...old, [key]: '' }))
+    setAttachments([])
+    setPickerOpen(false)
+    followOutput.current = true
+
+    try {
+      await streamChat(path, body, (event) => {
+        if (event.type === 'conversation') {
+          accepted = true
+          if (selected) return
+          const realId = event.conversation_id
+          thread = realId
+          // 有了正式会话 ID 后，后续片段只更新该线程，可同时开始另一会话。
+          controllers.current.delete(key)
+          controllers.current.set(realId, controller)
+          setReplies((old) => {
+            const next = { ...old, [realId]: old[key] }
+            delete next[key]
+            return next
+          })
+          if (latest.current.selected === null) {
+            latest.current = { ...latest.current, selected: realId }
+            select(realId)
+          }
+          void conversations.refetch()
+        } else if (event.type === 'text') {
+          const id = thread
+          setReplies((old) => {
+            const running = old[id]
+            if (!running) return old
+            const last = running.messages.at(-1)
+            if (!last) return old
+            const updated = [...running.messages.slice(0, -1), { ...last, text: last.text + event.text }]
+            return { ...old, [id]: { ...running, messages: updated } }
+          })
+        } else if (event.type === 'canvas_proposal') {
+          proposalIds.add(event.proposal_id)
+          proposal(event)
+        }
+      }, controller.signal)
+
+      const id = thread
+      try {
+        // 后端可能保存多个助手回合。回复结束后重新读取正式历史。
+        await savedMessages(id)
+        clearReply(id)
+      } catch {
+        setReplies((old) => {
+          const running = old[id]
+          if (!running) return old
+          return { ...old, [id]: { messages: running.messages.filter((item) => item.text), running: false } }
+        })
+      }
+      setSelections((old) => old[key] === selection ? { ...old, [key]: {} } : old)
+    } catch (error) {
+      if (!mounted.current) return
+      const id = thread
+      if (!accepted) {
+        // HTTP 准备失败时乐观消息回退到编辑框，引用仍可修改后重试。
+        clearReply(id)
+        setTexts((old) => ({ ...old, [key]: old[key] || text }))
+        if (sentAttachments.length && latest.current.selected === selected) {
+          const merged = new Map([...sentAttachments, ...latest.current.attachments].map((item) => [attachmentKey(item), item]))
+          latest.current.setAttachments([...merged.values()].slice(0, MAX_ATTACHMENTS))
+        }
+        setErrors((old) => ({ ...old, [id]: error }))
+      } else {
+        const saved = await savedMessages(id).catch(() => undefined)
+        setReplies((old) => {
+          const received = old[id]?.messages.filter((item) => item.text) ?? []
+          return { ...old, [id]: { messages: saved ?? received, running: false, error: errorText(error) } }
+        })
+      }
+    } finally {
+      for (const id of new Set([key, thread])) {
+        if (controllers.current.get(id) === controller) controllers.current.delete(id)
+      }
+      finish(proposalIds)
+      if (mounted.current) void conversations.refetch()
+    }
+  }
+
+  async function remove(id: string) {
+    if (deleting || controllers.current.has(id) || !confirm('删除这个会话及其聊天记录？')) return
+    setDeleting(id)
+    try {
+      await api(root + '/conversations/' + id, 'DELETE')
+      if (latest.current.selected === id) changeConversation(null)
+      clearReply(id)
+      client.removeQueries({ queryKey: [...novelsKey, 'history', id], exact: true })
+      await conversations.refetch()
+    } catch (error) {
+      setErrors((old) => ({ ...old, [selectionKey(latest.current.selected)]: error }))
+    } finally {
+      setDeleting(null)
+    }
+  }
+
+  return <div className={'chat-shell' + (navigation ? '' : ' nav-collapsed')}>
+    {navigation && <aside className="conversation-nav">
+      <label className="nav-label" htmlFor={'novel-picker-' + novel.id}>当前小说</label>
+      <select id={'novel-picker-' + novel.id} value={novel.id} onChange={(event) => chooseNovel(Number(event.target.value))}>
+        {novels.map((item) => <option key={item.id} value={item.id}>{item.title || '未命名小说'}</option>)}
+      </select>
+      <button className="new-chat" onClick={() => changeConversation(null)}><Plus size={15} />新会话</button>
+      <div className="nav-label">会话记录</div>
+      <div className="scroll conversation-list">
+        <Feedback loading={conversations.isLoading} error={conversations.error} />
+        {conversations.data?.map((item) => <div className={'conversation-row' + (item.id === selected ? ' active' : '')} key={item.id}>
+          <button type="button" onClick={() => changeConversation(item.id)} aria-current={item.id === selected ? 'true' : undefined}>
+            <MessageCircle size={14} /><span>{item.title || presets[item.preset]}</span>
+            {replies[item.id]?.running && <LoaderCircle size={13} className="spin" aria-label="正在生成" />}
+          </button>
+          <IconButton label="删除会话" disabled={!!deleting || !!replies[item.id]?.running} onClick={() => void remove(item.id)}>
+            <Trash2 size={13} />
+          </IconButton>
+        </div>)}
+      </div>
+    </aside>}
+    <div className="chat-main">
+      <header className="chat-head">
+        <IconButton label={navigation ? '收起会话导航' : '展开会话导航'} onClick={() => setNavigation(!navigation)}><PanelLeft size={17} /></IconButton>
+        <strong>{selected ? row?.title || '写作会话' : '新会话'}</strong>
+      </header>
+      <div ref={scroll} className="chat-log scroll" aria-label="聊天记录" onScroll={(event) => {
+        const node = event.currentTarget
+        followOutput.current = node.scrollHeight - node.scrollTop - node.clientHeight < 64
+      }}>
+        {selected && !reply && <Feedback loading={history.isLoading} error={history.error} />}
+        {!messages.length && !selected && <div className="chat-empty">
+          <div className="chat-empty-icon"><BookOpen size={26} strokeWidth={1.5} /></div>
+          <h2>从一个想法开始</h2>
+          <p>构思新故事、梳理大纲，或写下下一章。</p>
+        </div>}
+        {messages.map((item, index) => <article key={index} className={'message ' + item.role}>
+          <div className="message-label">{item.role === 'user' ? '你' : '写作助手'}</div>
+          {item.role === 'assistant'
+            ? (item.text ? <Markdown>{item.text}</Markdown> : locked && <span className="thinking"><LoaderCircle className="spin" size={15} />正在生成</span>)
+            : <div className="user-text">{item.text}</div>}
+          {!!item.attachments?.length && <div className="chips">{item.attachments.map((attachment, i) =>
+            <button type="button" key={i} className="chat-chip" onClick={() => openAttachment(attachment)}>
+              <Paperclip size={12} />{attachment.label ?? kinds[attachment.kind]}
+            </button>)}</div>}
+        </article>)}
+      </div>
+      <form className="composer" onSubmit={(event) => void send(event)}>
+        <Feedback error={errors[key] || reply?.error || profiles.error} />
+        {!selected && <div className="first-options">
+          <div className="segmented chat-presets">
+            {Object.entries(presets).map(([id, label]) => <button type="button" key={id}
+              aria-pressed={preset === id} onClick={() => setPreset(id as Preset)}>{label}</button>)}
+          </div>
+          {preset === 'prose' && <label className="target-chapter">目标章
+            <select aria-label="目标章" required value={chapter} onChange={(event) => setChapter(event.target.value)}>
+              <option value="">选择目标章节</option>
+              {chapters.data?.map((item) => <option key={item.id} value={item.id}>
+                {'第 ' + item.position + ' 章 · ' + (item.title || '未命名')}
+              </option>)}
+            </select>
+          </label>}
+          {preset !== 'brainstorm' && <details className="writing-options">
+            <summary>设定卡与资料预算 · 已选 {cardIds.length} 张</summary>
+            <Feedback loading={cards.isLoading || chapters.isLoading} error={cards.error || chapters.error}>
+              {!cards.data?.length && '暂无已保存的设定卡'}
+            </Feedback>
+            <div className="card-choices">
+              {cards.data?.map((card) => <label key={card.id}>
+                <input type="checkbox" checked={cardIds.includes(card.id)} onChange={(event) => {
+                  const checked = event.target.checked
+                  setCardIds((ids) => checked ? [...ids, card.id] : ids.filter((id) => id !== card.id))
+                }} />{card.name}
+              </label>)}
+            </div>
+            <div className="budget-fields">
+              <label>资料字符上限
+                <input type="number" min={1} required value={budget} onChange={(event) => setBudget(Number(event.target.value))} />
+              </label>
+              {preset === 'prose' && <label>近期正文字符上限
+                <input type="number" min={0} required value={recent} onChange={(event) => setRecent(Number(event.target.value))} />
+              </label>}
+            </div>
+          </details>}
+        </div>}
+        {!!attachments.length && <div className="chips composer-attachments">{attachments.map((item, index) =>
+          <button className="chat-chip" type="button" key={index} aria-label={'移除引用 ' + (item.label ?? kinds[item.kind])}
+            onClick={() => setAttachments(attachments.filter((_, i) => i !== index))}>
+            {item.label || kinds[item.kind]}<X size={13} />
+          </button>)}</div>}
+        <div className="composer-box">
+          <textarea aria-label="消息" placeholder="写下你的想法或写作要求…" value={text} rows={3}
+            onChange={(event) => {
+              const value = event.target.value
+              setTexts((old) => ({ ...old, [key]: value }))
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
+                event.preventDefault()
+                event.currentTarget.form?.requestSubmit()
+              }
+            }} />
+          <div className="composer-bar">
+            {selected && <div className="chat-picker-anchor">
+              <IconButton label={pickerOpen ? '关闭引用面板' : '引用小说资料'} aria-expanded={pickerOpen} onClick={() => setPickerOpen(!pickerOpen)}>
+                {pickerOpen ? <X size={16} /> : <Paperclip size={16} />}
+              </IconButton>
+              {pickerOpen && <AttachmentPicker novelId={novel.id} selected={attachments} close={() => setPickerOpen(false)}
+                attach={(item) => setAttachments([...attachments, item])} />}
+            </div>}
+            <select aria-label="会话模型" disabled={locked || profiles.isLoading} value={profileId ?? ''}
+              onChange={(event) => updateSelection({ profile: Number(event.target.value) })}>
+              {!profile && <option value={profileId ?? ''}>选择模型</option>}
+              {Object.entries(profiles.data?.profiles ?? {}).map(([id, item]) => <option key={id} value={id}>{item.name}</option>)}
+            </select>
+            {!!profile?.supported_reasoning_efforts.length && <select aria-label="思考程度" disabled={locked} value={effort ?? ''}
+              onChange={(event) => updateSelection({ ...selection, effort: event.target.value || null })}>
+              <option value="">{profile.default_reasoning_effort ? '默认 · ' + profile.default_reasoning_effort : '默认思考程度'}</option>
+              {profile.supported_reasoning_efforts.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>}
+            <button className="send" type="submit" disabled={!canSubmit} aria-label={!selected && preset === 'prose' ? '开始写作' : '发送消息'}>
+              {locked ? <LoaderCircle className="spin" size={17} /> : <ArrowUp size={19} strokeWidth={2.25} />}
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+function AttachmentPicker({ novelId, selected, attach, close }: {
+  novelId: number
+  selected: Attachment[]
+  attach: (item: Attachment) => void
+  close: () => void
+}) {
+  const [kind, setKind] = useState<Kind>('setting_card')
+  const root = novelPath(novelId)
+  const cards = useQuery({
+    queryKey: ['novel', novelId, 'cards'], queryFn: () => api<Card[]>(root + '/setting-cards'), enabled: kind === 'setting_card',
+  })
+  const chapters = useQuery({
+    queryKey: ['novel', novelId, 'chapters'], queryFn: () => api<Chapter[]>(root + '/chapters'),
+    enabled: kind === 'chapter_outline' || kind === 'prose',
+  })
+  const volumes = useQuery({
+    queryKey: ['novel', novelId, 'attachment-volumes'], queryFn: () => api<Volume[]>(root + '/volumes'), enabled: kind === 'volume_outline',
+  })
+  const chosenKeys = new Set(selected.map(attachmentKey))
+  let items: Attachment[] = []
+  let query = null
+  if (kind === 'overview') items = [{ kind, label: kinds[kind] }]
+  else if (kind === 'setting_card') {
+    query = cards
+    items = (cards.data ?? []).map((card) => ({ kind, resource_id: card.id, label: card.name }))
+  } else if (kind === 'volume_outline') {
+    query = volumes
+    items = (volumes.data ?? []).map((volume) => ({
+      kind, resource_id: volume.id, label: '第 ' + volume.position + ' 卷 · ' + (volume.title || '未命名'),
+    }))
+  } else {
+    query = chapters
+    items = (chapters.data ?? []).map((chapter) => ({
+      kind, resource_id: chapter.id, label: '第 ' + chapter.position + ' 章 · ' + (chapter.title || '未命名'),
+    }))
+  }
+  return <section className="chat-picker" aria-label="引用小说资料" onKeyDown={(event) => {
+    if (event.key === 'Escape') close()
+  }}>
+    <div className="chat-picker-head"><strong>引用小说资料</strong>
+      <IconButton label="关闭引用选择" onClick={close}><X size={15} /></IconButton>
+    </div>
+    <div className="segmented">{kindKeys.map((item) =>
+      <button type="button" key={item} aria-pressed={kind === item} onClick={() => setKind(item)}>{kinds[item]}</button>)}</div>
+    <Feedback error={query?.error} loading={query?.isLoading}>{!items.length && '暂无资料'}</Feedback>
+    <div className="scroll chat-picker-list">
+      {items.map((item) => {
+        const alreadyAdded = chosenKeys.has(attachmentKey(item))
+        return <button type="button" key={attachmentKey(item)} disabled={alreadyAdded || selected.length >= MAX_ATTACHMENTS}
+          onClick={() => attach(item)}><span>{item.label}</span>{alreadyAdded ? <small>已引用</small> : <Plus size={14} />}</button>
+      })}
+    </div>
+    <footer>已选 {selected.length} / {MAX_ATTACHMENTS}</footer>
+  </section>
+}

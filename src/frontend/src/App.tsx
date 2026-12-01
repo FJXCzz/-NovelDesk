@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BookOpen, LibraryBig, Settings2 } from 'lucide-react'
 import { api } from './api'
@@ -8,18 +8,22 @@ import { Settings } from './Settings'
 import type { Novel } from './types'
 import { Feedback } from './ui'
 
+const Workspace = lazy(() => import('./Workspace').then(({ Workspace }) => ({ default: Workspace })))
+
 type Page = 'library' | 'workspace' | 'settings'
 
 export function App() {
   const client = useQueryClient()
   const [novelId, setNovelId] = useState(() => readPreference<number | null>('last-novel', null))
   const [page, setPage] = useState<Page>(novelId ? 'workspace' : 'library')
+  const [visited, setVisited] = useState<number[]>(() => novelId ? [novelId] : [])
   const novels = useQuery({ queryKey: ['novels'], queryFn: () => api<Novel[]>('/novels') })
   const novel = novels.data?.find((entry) => entry.id === novelId)
 
   function open(id: number) {
     savePreference('last-novel', id)
     setNovelId(id)
+    setVisited((current) => current.includes(id) ? current : [...current, id])
     setPage('workspace')
   }
 
@@ -28,6 +32,17 @@ export function App() {
     client.setQueryData<Novel[]>(['novels'], (previous) => [created, ...(previous ?? [])])
     void client.invalidateQueries({ queryKey: ['novels'] })
     open(created.id)
+  }
+
+  function remove(id: number) {
+    client.setQueryData<Novel[]>(['novels'], (current) => current?.filter((entry) => entry.id !== id))
+    setVisited((current) => current.filter((entry) => entry !== id))
+    if (novelId === id) {
+      setNovelId(null)
+      savePreference('last-novel', null)
+      setPage('library')
+    }
+    void client.invalidateQueries({ queryKey: ['novels'] })
   }
 
   const showLibrary = page === 'library' || (page === 'workspace' && !novel && novels.isSuccess)
@@ -46,7 +61,13 @@ export function App() {
       </nav>
     </header>
     {page === 'settings' && <Settings />}
-    {page === 'workspace' && novel && <main className="workspace"><div className="workspace-loading"><h1>{novel.title || '未命名小说'}</h1><p>{novel.overview || '还没有故事概况。'}</p></div></main>}
+    {novels.data?.filter((entry) => visited.includes(entry.id)).map((entry) =>
+      <div className="workspace-slot" key={entry.id} hidden={page !== 'workspace' || novelId !== entry.id}>
+        <Suspense fallback={<Feedback loading />}>
+          <Workspace novel={entry} novels={novels.data} chooseNovel={open} onDelete={remove} />
+        </Suspense>
+      </div>,
+    )}
     {showLibrary && <Library novels={novels.data ?? []} loading={novels.isLoading} error={novels.error} open={open} create={create} refresh={() => void novels.refetch()} />}
     {page === 'workspace' && !novel && !novels.isSuccess && <main className="workspace-loading"><Feedback loading={novels.isLoading} error={novels.error} /></main>}
   </div>
