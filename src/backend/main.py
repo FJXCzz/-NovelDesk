@@ -12,6 +12,7 @@ from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from .api.novels.chapters import router as chapters_router
 from .api.novels.conversations import router as conversations_router
 from .api.novels.projects import router as projects_router
+from .api.novels.rewrites import router as rewrites_router
 from .api.novels.setting_cards import router as setting_cards_router
 from .api.novels.volumes import router as volumes_router
 from .application.novel import NovelApplication
@@ -66,6 +67,7 @@ def create_app(data_dir: str | Path = "data") -> FastAPI:
     application = FastAPI(title="NovelDesk", lifespan=lifespan)
     application.include_router(projects_router)
     application.include_router(conversations_router)
+    application.include_router(rewrites_router)
     application.include_router(setting_cards_router)
     application.include_router(volumes_router)
     application.include_router(chapters_router)
