@@ -6,6 +6,9 @@ from collections.abc import Sequence
 from ..storage.novel.models import Volume
 from ..storage.novel.repository import ChapterOutline, NovelRepository
 
+DEFAULT_INITIAL_CONTEXT_MAX_CHARS = 100_000
+DEFAULT_RECENT_PROSE_CHARS = 10_000
+
 
 class ContextTooLongError(ValueError):
     """按卷缩减后，初始资料仍超出字符预算。"""

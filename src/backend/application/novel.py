@@ -12,7 +12,11 @@ from ..context.attachments import (
     AttachmentBuilder,
     ChatAttachment,
 )
-from ..context.initial import InitialContextBuilder
+from ..context.initial import (
+    DEFAULT_INITIAL_CONTEXT_MAX_CHARS,
+    DEFAULT_RECENT_PROSE_CHARS,
+    InitialContextBuilder,
+)
 from ..core.llm.config import LLMConfig
 from ..core.llm.factory import create_model
 from ..core.runners.react_loop.factory import create_writing_agent
@@ -69,8 +73,8 @@ class NovelApplication:
         model_config: dict[str, object],
         target_chapter_id: int | None = None,
         setting_card_ids: Sequence[int] = (),
-        max_chars: int = 12_000,
-        recent_prose_chars: int = 5_000,
+        max_chars: int = DEFAULT_INITIAL_CONTEXT_MAX_CHARS,
+        recent_prose_chars: int = DEFAULT_RECENT_PROSE_CHARS,
     ) -> AsyncGenerator[ChatEvent, None]:
         """准备首轮消息，登记会话并流式发送。"""
         with self._generating(None):

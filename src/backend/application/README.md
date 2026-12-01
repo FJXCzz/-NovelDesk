@@ -6,7 +6,7 @@
 
 首次发送和续聊都注册同一份候选工具。应用层创建本次运行的 `ProposalContext`，再调用 `reply_stream.py`。模型可为新章纲填写所属卷序，工具在当前小说中解析正式卷 ID。附带资料由模型请求中间件临时加入输入。
 
-续聊可带 `attachments`。`send_message()` 用 `AttachmentBuilder` 读取并校验所选资料，把本轮需要的全文放入运行时上下文，把轻量引用写进用户消息的 `additional_kwargs`。引用与原始用户文字一起进入检查点。`get_history()` 读取这些引用供前端展示。首次发送继续按预设准备资料。
+续聊可带 `attachments`。`send_message()` 用 `AttachmentBuilder` 读取并校验所选资料，把本轮需要的全文放入运行时上下文，把轻量引用写进用户消息的 `additional_kwargs`。引用与原始用户文字一起进入检查点。`get_history()` 读取这些引用供前端展示。首次发送按预设和请求中的字符预算准备资料，省略预算时使用上下文模块的默认值。
 
 `stream_reply()` 同时读取 LangGraph 的 `messages`、`updates` 和 `custom`。助手文字进入聊天流。模型输出的工具参数片段用于生成临时预览。工具执行后发送的校验结果用于结束该批候选。工具执行失败会结束对应预览，整轮失败则交给 API 层发送错误。流处理只产出应用事件，HTTP 错误和 SSE 编码由 API 层处理。事件说明见 [小说 API](../api/novels/README.md#聊天流与画布候选)。
 

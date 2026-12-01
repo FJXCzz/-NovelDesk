@@ -13,6 +13,10 @@
 | `POST /novels/{novel_id}/conversations/{conversation_id}/messages` | 用 SSE 返回续聊回复。 |
 | `GET /novels/{novel_id}/conversations/{conversation_id}/messages` | 返回已保存的聊天消息及用户消息的引用标签。 |
 
+## 首次发送的资料预算
+
+首次发送可传 `max_chars` 和 `recent_prose_chars`。默认分别为 100,000 和 10,000 字符。`max_chars` 必须大于 0，限制首轮小说资料的总长度。`recent_prose_chars` 必须大于等于 0，只对正文模式有效，设为 `0` 时前文只使用大纲。省略字段时使用对应的后端默认值。
+
 ## 聊天流与画布候选
 
 首次发送和续聊都返回 `text/event-stream`。一次 POST 的响应同时承载聊天文字和画布候选。每个事件是一行 `data: <JSON 对象>` 加一个空行。网络读取的一段数据可能包含半条或多条事件，客户端按 SSE 边界处理后再解析 JSON。

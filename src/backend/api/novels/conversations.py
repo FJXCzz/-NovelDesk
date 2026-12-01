@@ -18,6 +18,10 @@ from ...application.novel import (
     NovelNotFoundError,
 )
 from ...context.attachments import MAX_ATTACHMENTS, ChatAttachment
+from ...context.initial import (
+    DEFAULT_INITIAL_CONTEXT_MAX_CHARS,
+    DEFAULT_RECENT_PROSE_CHARS,
+)
 from .dependencies import ApplicationDependency
 
 router = APIRouter(prefix="/novels/{novel_id}/conversations")
@@ -43,6 +47,16 @@ class StartConversationRequest(BaseModel):
     model_options: dict[str, object] = Field(alias="model_config")
     target_chapter_id: int | None = None
     setting_card_ids: list[int] = Field(default_factory=list)
+    max_chars: int = Field(
+        default=DEFAULT_INITIAL_CONTEXT_MAX_CHARS,
+        gt=0,
+        description="首轮小说资料的字符上限。",
+    )
+    recent_prose_chars: int = Field(
+        default=DEFAULT_RECENT_PROSE_CHARS,
+        ge=0,
+        description="正文模式的近期正文字符上限。设为 0 时，前文只使用大纲。",
+    )
 
 
 class SendMessageRequest(BaseModel):
@@ -110,6 +124,8 @@ async def start_conversation(
         model_config=body.model_options,
         target_chapter_id=body.target_chapter_id,
         setting_card_ids=body.setting_card_ids,
+        max_chars=body.max_chars,
+        recent_prose_chars=body.recent_prose_chars,
     )
     return await _stream_response(events)
 
