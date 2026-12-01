@@ -6,10 +6,9 @@ from typing import Literal
 
 @dataclass(frozen=True)
 class WritingPreset:
-    """指定首次发送的上下文模式和此会话允许的工具。"""
+    """指定首次发送的上下文模式。"""
 
     context_mode: Literal["none", "outline", "prose"]
-    tool_ids: tuple[str, ...] = ()
 
 
 PRESETS = {

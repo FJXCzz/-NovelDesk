@@ -11,9 +11,83 @@
 | `GET /novels/{novel_id}/conversations` | 会话 ID、标题、预设和时间。小说存在但没有会话时返回空列表，小说不存在时返回 `404`。 |
 | `POST /novels/{novel_id}/conversations` | 新建会话并用 SSE 返回首轮回复。 |
 | `POST /novels/{novel_id}/conversations/{conversation_id}/messages` | 用 SSE 返回续聊回复。 |
-| `GET /novels/{novel_id}/conversations/{conversation_id}/messages` | 返回已保存的聊天消息。 |
+| `GET /novels/{novel_id}/conversations/{conversation_id}/messages` | 返回已保存的聊天消息及用户消息的引用标签。 |
 
-流式接口通过 `text/event-stream` 返回 SSE。每条 `data:` 后是一个 JSON 对象。先发 `conversation`（含 `conversation_id`），再发零条或多条 `text`（含 `text`）。生成成功以 `done` 收尾，流开始后生成失败以 `error`（含 `message`）收尾。会话路由按小说 ID 借用应用实例，借用覆盖整个响应。
+## 聊天流与画布候选
+
+首次发送和续聊都返回 `text/event-stream`。一次 POST 的响应同时承载聊天文字和画布候选。每个事件是一行 `data: <JSON 对象>` 加一个空行。网络读取的一段数据可能包含半条或多条事件，客户端按 SSE 边界处理后再解析 JSON。
+
+| `type` | 字段 | 含义 |
+| --- | --- | --- |
+| `conversation` | `conversation_id` | 响应的第一条事件，标识会话。 |
+| `text` | `text` | 左侧助手回复的一段文字。 |
+| `canvas_proposal` | `phase`、`kind`、`proposal_id` 及阶段字段 | 右侧的一批候选稿。 |
+| `done` | 无 | 本轮 Agent 正常结束。 |
+| `error` | `message` | 流开始后本轮 Agent 发生错误。 |
+
+流开始前的请求校验或会话准备错误使用常规 HTTP 状态码。会话路由按小说 ID 借用应用实例，借用覆盖整个响应。
+
+### 候选阶段
+
+`proposal_id` 由后端生成，标识一次工具调用。一次聊天可以发出多批候选。每批中的 `item_index` 从零开始，前端用 `proposal_id + item_index` 更新对应预览。
+
+| `phase` | 阶段字段 | 前端处理 |
+| --- | --- | --- |
+| `start` | 无 | 显示该批候选正在生成。 |
+| `delta` | `item_index`、`update` | 更新对应项的临时预览。 |
+| `ready` | `items` | 以完整结果更新预览，开放编辑和保存。每项含 `item_index`、`data`，可附 `target`。 |
+| `failed` | `message` | 结束这批预览并提示原因。同轮已经完成的其他批次仍可用。 |
+
+`delta.update` 有两种结构。文本用 `{"op":"append_text","field":"content","text":"楼道里"}`，字段也可以是 `overview` 或 `outline`。设定卡用 `{"op":"preview_item","data":{...}}` 预览一条已经解析的卡片。模型逐段返回工具参数时才会有 `delta`。工具参数只在末尾到达时，客户端直接收到 `start` 和 `ready`。连接断开时，客户端将尚未收到 `ready` 或 `failed` 的预览标为中断。
+
+### 候选内容与保存
+
+| `kind` | `data` 字段 | `target` |
+| --- | --- | --- |
+| `prose` | `position`、`content` | `chapter_id`，正文要求目标章节已存在。 |
+| `overview` | `overview` | `novel_id`。 |
+| `setting_card` | `kind`、`name`、`description`、`current_state` | 按原名唯一匹配时带 `card_id`。新卡和未保存的卡片候选没有正式 ID，保存时可在画布选定更新目标。 |
+| `volume_outline` | `position`、`title`、`outline` | 已有卷带 `volume_id`。新卷保留建议卷序。 |
+| `chapter_outline` | `position`、`title`、`outline` | 已有章带 `chapter_id`。新章可带由模型填写的所属卷序解析出的 `volume_id`。 |
+
+下面是一条完整章纲候选事件。第一项更新已有章节，第二项可用于建新章。
+
+```text
+data: {"type":"canvas_proposal","phase":"ready","proposal_id":"p1","kind":"chapter_outline","items":[{"item_index":0,"target":{"chapter_id":57},"data":{"position":13,"title":"夜航","outline":"林舟在雨里发现船不见了。"}},{"item_index":1,"data":{"position":14,"title":"来客","outline":"许岚带来一封信。"}}]}
+
+```
+
+`ready` 结束这批候选，后面还可以继续收到助手文字或下一批候选。画布按小说和目标归档，版本号由前端编排。保存已有资料走现有 `PATCH`。新卷、章或卡片用现有 `POST` 创建，正式 ID 从创建响应取得。新章的 `target.volume_id` 只用于填写所属卷，创建还是更新章节由 `chapter_id` 决定。
+
+### 指定新章的所属卷
+
+用户可在聊天里说「给第 2 卷拟章纲」。模型为每项填写 `volume_position`，工具按当前小说查卷，成功后在新章候选的 `ready` 中附上 `target.volume_id`。只引用某卷大纲或未指定归属时，留空。改写已有章纲会保留现有归属，正式建章仍须用户确认保存。
+
+### 续聊引用
+
+`attachments` 用于 `POST /novels/{novel_id}/conversations/{conversation_id}/messages`。画布的「附到聊天」和聊天框的「引用」都用这个字段。
+
+```json
+{
+  "text": "第 2 章的反转铺垫够吗？",
+  "attachments": [
+    {"kind": "overview"},
+    {"kind": "chapter_outline", "resource_id": 57},
+    {"kind": "prose", "resource_id": 57, "content": "门缝里透出一点微光。"}
+  ]
+}
+```
+
+| 字段 | 用途 |
+| --- | --- |
+| `kind` | `overview`、`setting_card`、`volume_outline`、`chapter_outline` 或 `prose`。 |
+| `resource_id` | 正式设定卡、卷或章节的 ID。概况自动取路由所指的小说。 |
+| `content` | 当前文字。正式资料省略它时由后端读取已保存的内容。有未保存改动或只附正文片段时，可显式传文本。 |
+| `draft` | 未保存候选的 `proposal_id` 和从零开始的 `item_index`，须同时提供全文或片段 `content`。可带 `label` 供历史展示。 |
+
+每条续聊最多 12 份附件，渲染后合计最多 12,000 字符。格式不合法返回 `422`。资料已删除、不属于当前小说或合计超限时，流开始前返回 `400`。
+
+聊天历史的用户消息可以带 `attachments`。每项含 `kind`、`label`、`resource_id` 和 `draft`。标签保留发送时的名称。点击正式资料引用可以打开当前资料，历史响应只保存该次的引用标签和标识。无引用的用户消息和助手消息沿用原格式。首次发送继续使用原有写作预设和资料选择。候选 SSE 的格式保持一致。
 
 ## 小说资料管理
 

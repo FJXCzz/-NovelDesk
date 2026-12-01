@@ -113,6 +113,21 @@ class NovelRepository:
         async with self._session_factory() as session:
             return list(await session.scalars(statement))
 
+    async def find_setting_card_ids_by_name(
+        self, novel_id: int, names: Sequence[str]
+    ) -> dict[str, list[int]]:
+        """按名称精确查找，保留同名结果供应用判断歧义。"""
+        if not names:
+            return {}
+        statement = select(SettingCard.name, SettingCard.id).where(
+            SettingCard.novel_id == novel_id, SettingCard.name.in_(names)
+        )
+        async with self._session_factory() as session:
+            matches: dict[str, list[int]] = {}
+            for name, card_id in await session.execute(statement):
+                matches.setdefault(name, []).append(card_id)
+            return matches
+
     async def update_setting_card(
         self,
         novel_id: int,
@@ -160,6 +175,21 @@ class NovelRepository:
         )
         async with self._session_factory() as session:
             return list(await session.scalars(statement))
+
+    async def get_volume_ids_by_position(
+        self, novel_id: int, positions: Sequence[int]
+    ) -> dict[int, int]:
+        """批量匹配当前小说中已建的卷序，只读取序号和主键。"""
+        if not positions:
+            return {}
+        statement = select(Volume.position, Volume.id).where(
+            Volume.novel_id == novel_id, Volume.position.in_(positions)
+        )
+        async with self._session_factory() as session:
+            return {
+                position: volume_id
+                for position, volume_id in await session.execute(statement)
+            }
 
     async def update_volume(
         self,
@@ -282,6 +312,21 @@ class NovelRepository:
         async with self._session_factory() as session:
             rows = await session.execute(statement)
             return {row.id: row.content for row in rows}
+
+    async def get_chapter_ids_by_position(
+        self, novel_id: int, positions: Sequence[int]
+    ) -> dict[int, int]:
+        """批量匹配当前小说中已建的章序，只读取序号和主键。"""
+        if not positions:
+            return {}
+        statement = select(Chapter.position, Chapter.id).where(
+            Chapter.novel_id == novel_id, Chapter.position.in_(positions)
+        )
+        async with self._session_factory() as session:
+            return {
+                position: chapter_id
+                for position, chapter_id in await session.execute(statement)
+            }
 
     async def update_chapter(
         self,

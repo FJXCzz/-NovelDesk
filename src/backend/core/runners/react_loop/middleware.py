@@ -1,8 +1,11 @@
 """补齐会话状态，并为本次模型请求组装消息。"""
 
 from langchain.agents.middleware import AgentMiddleware
+from langchain_core.messages import HumanMessage
 from langgraph.runtime import Runtime
 
+from ....context.attachments import ATTACHMENT_METADATA_KEY
+from ...tools.proposals import ProposalContext
 from .messages import build_model_messages
 from .state import CompressionRecord, WritingAgentState
 
@@ -29,11 +32,38 @@ class ModelMessagesMiddleware(AgentMiddleware):
     """将派生后的消息用于当次模型调用。"""
 
     def _prepare_request(self, request):
-        """读取压缩记录，只在有效摘要改变输入时覆盖请求。"""
+        """依次应用历史摘要、清理引用元数据，并附上本轮模型资料。"""
         compression = request.state.get("compression")
-        if compression is None:
-            return request
-        messages = build_model_messages(request.messages, compression)
+        messages = (
+            build_model_messages(request.messages, compression)
+            if compression is not None
+            else request.messages
+        )
+        # 历史引用标签用于界面展示，发给供应商的消息副本移除该内部字段。
+        for index, message in enumerate(messages):
+            if (
+                isinstance(message, HumanMessage)
+                and ATTACHMENT_METADATA_KEY in message.additional_kwargs
+            ):
+                if messages is request.messages:
+                    messages = list(messages)
+                extra = dict(message.additional_kwargs)
+                del extra[ATTACHMENT_METADATA_KEY]
+                messages[index] = message.model_copy(
+                    update={"additional_kwargs": extra}
+                )
+
+        context = request.runtime.context
+        if isinstance(context, ProposalContext) and context.model_context:
+            # 附件原文只进入本轮模型请求，检查点保留用户文字和轻量引用。
+            for index in range(len(messages) - 1, -1, -1):
+                message = messages[index]
+                if isinstance(message, HumanMessage):
+                    enriched = message.model_copy(
+                        update={"content": f"{message.text}\n\n{context.model_context}"}
+                    )
+                    messages = [*messages[:index], enriched, *messages[index + 1 :]]
+                    break
         if messages is request.messages:
             return request
         return request.override(messages=messages)

@@ -3,19 +3,26 @@
 from collections.abc import AsyncGenerator, Generator, Sequence
 from contextlib import aclosing, contextmanager
 
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph.state import CompiledStateGraph
 
+from ..context.attachments import (
+    ATTACHMENT_METADATA_KEY,
+    AttachmentBuilder,
+    ChatAttachment,
+)
 from ..context.initial import InitialContextBuilder
 from ..core.llm.config import LLMConfig
 from ..core.llm.factory import create_model
 from ..core.runners.react_loop.factory import create_writing_agent
+from ..core.tools.proposals import PROPOSAL_TOOLS, ProposalContext
 from ..storage.novel.models import Conversation
 from ..storage.novel.repository import NovelRepository
 from ..storage.settings.repository import SettingsRepository
 from .conversation_types import ChatEvent, ChatMessage
 from .presets import PRESETS, WritingPreset
+from .reply_stream import stream_reply
 
 
 class NovelNotFoundError(LookupError):
@@ -45,6 +52,7 @@ class NovelApplication:
         self._settings = settings
         self._checkpointer = checkpointer
         self._context_builder = InitialContextBuilder(repository)
+        self._attachment_builder = AttachmentBuilder(repository)
         # 以下运行标记只在本进程内共享。生成与删除的互斥依赖单 worker 部署。
         # 已登记会话按 ID 计数，首轮尚未绑定会话 ID 时用 None 计数。
         self._active_runs: dict[str | None, int] = {}
@@ -77,6 +85,7 @@ class NovelApplication:
 
             llm_config = _validate_model_config(model_config)
             agent = self._create_agent(llm_config)
+            proposal_context = ProposalContext(self._novel_id, self._repository)
             prompt = await self._get_default_prompt(preset_id)
             context = await self._build_first_context(
                 preset,
@@ -99,7 +108,7 @@ class NovelApplication:
             # 在向客户端发出会话 ID 前登记该 ID，覆盖首轮流式生成。
             with self._generating(conversation.id):
                 async with aclosing(
-                    self._stream_reply(agent, conversation.id, messages)
+                    stream_reply(agent, conversation.id, messages, proposal_context)
                 ) as events:
                     async for event in events:
                         yield event
@@ -110,6 +119,7 @@ class NovelApplication:
         text: str,
         *,
         model_config: dict[str, object] | None = None,
+        attachments: list[ChatAttachment] | None = None,
     ) -> AsyncGenerator[ChatEvent, None]:
         """在现有会话末尾追加用户消息，并流式返回回复。"""
         with self._generating(conversation_id):
@@ -123,6 +133,18 @@ class NovelApplication:
                     f"当前小说下找不到会话 {conversation_id}。"
                 )
 
+            references, attachment_context = await self._attachment_builder.build(
+                self._novel_id, attachments or []
+            )
+            proposal_context = ProposalContext(
+                self._novel_id,
+                self._repository,
+                model_context=(
+                    "以下是用户为本次消息引用的小说资料。\n\n" + attachment_context
+                    if attachment_context
+                    else ""
+                ),
+            )
             saved_config = conversation.model_config
             effective_config = (
                 model_config if model_config is not None else saved_config
@@ -149,9 +171,11 @@ class NovelApplication:
                             f"当前小说下找不到会话 {conversation_id}。"
                         )
 
-            messages = [HumanMessage(content=text)]
+            # 保存可供历史还原的引用标签。附件原文通过本轮运行上下文临时使用。
+            metadata = {ATTACHMENT_METADATA_KEY: references} if references else {}
+            messages = [HumanMessage(content=text, additional_kwargs=metadata)]
             async with aclosing(
-                self._stream_reply(agent, conversation_id, messages)
+                stream_reply(agent, conversation_id, messages, proposal_context)
             ) as events:
                 async for event in events:
                     yield event
@@ -247,7 +271,11 @@ class NovelApplication:
         # 开头两条供模型使用，聊天区从用户首次输入开始展示。
         for message in messages[2:]:
             if isinstance(message, HumanMessage):
-                history.append({"role": "user", "text": message.text})
+                entry: ChatMessage = {"role": "user", "text": message.text}
+                references = message.additional_kwargs.get(ATTACHMENT_METADATA_KEY)
+                if isinstance(references, list) and references:
+                    entry["attachments"] = references
+                history.append(entry)
             elif isinstance(message, AIMessage) and message.text:
                 history.append({"role": "assistant", "text": message.text})
         return history
@@ -255,29 +283,8 @@ class NovelApplication:
     def _create_agent(self, config: LLMConfig) -> CompiledStateGraph:
         """按本轮配置组装写作 Agent。"""
         return create_writing_agent(
-            create_model(config), tools=[], checkpointer=self._checkpointer
+            create_model(config), tools=PROPOSAL_TOOLS, checkpointer=self._checkpointer
         )
-
-    async def _stream_reply(
-        self,
-        agent: CompiledStateGraph,
-        conversation_id: str,
-        messages: list[BaseMessage],
-    ) -> AsyncGenerator[ChatEvent, None]:
-        """把 LangGraph 的文字片段转换成聊天事件。"""
-        yield {"type": "conversation", "conversation_id": conversation_id}
-        config = {"configurable": {"thread_id": conversation_id}}
-        stream = agent.astream(
-            {"messages": messages},
-            config=config,
-            stream_mode="messages",
-            durability="sync",
-        )
-        async with aclosing(stream):
-            async for message, _metadata in stream:
-                if isinstance(message, AIMessage) and message.text:
-                    yield {"type": "text", "text": message.text}
-        yield {"type": "done"}
 
     async def _build_first_context(
         self,

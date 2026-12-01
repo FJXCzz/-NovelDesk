@@ -1,6 +1,9 @@
 """聊天历史和流式事件的数据结构。"""
 
-from typing import Literal, TypedDict
+from typing import Any, Literal, NotRequired, TypedDict
+
+from ..context.attachments import AttachmentReference
+from ..core.tools.proposals import ProposalKind
 
 
 class ConversationEvent(TypedDict):
@@ -20,6 +23,23 @@ class DoneEvent(TypedDict):
 class ChatMessage(TypedDict):
     role: Literal["user", "assistant"]
     text: str
+    attachments: NotRequired[list[AttachmentReference]]
 
 
-type ChatEvent = ConversationEvent | TextEvent | DoneEvent
+class ErrorEvent(TypedDict):
+    type: Literal["error"]
+    message: str
+
+
+class ProposalEvent(TypedDict):
+    type: Literal["canvas_proposal"]
+    phase: Literal["start", "delta", "ready", "failed"]
+    kind: ProposalKind
+    proposal_id: str
+    item_index: NotRequired[int]
+    update: NotRequired[dict[str, Any]]
+    items: NotRequired[list[dict[str, Any]]]
+    message: NotRequired[str]
+
+
+type ChatEvent = ConversationEvent | TextEvent | DoneEvent | ErrorEvent | ProposalEvent

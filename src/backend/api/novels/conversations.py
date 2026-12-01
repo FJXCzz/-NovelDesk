@@ -17,6 +17,7 @@ from ...application.novel import (
     ConversationNotFoundError,
     NovelNotFoundError,
 )
+from ...context.attachments import MAX_ATTACHMENTS, ChatAttachment
 from .dependencies import ApplicationDependency
 
 router = APIRouter(prefix="/novels/{novel_id}/conversations")
@@ -28,6 +29,7 @@ _SSE_CONTENT = {
             "type": "string",
             "description": (
                 "先发送 conversation 事件提供 conversation_id，随后用 text 事件发送文字片段。"
+                "canvas_proposal 按 start、delta、ready、failed 更新右侧候选。"
                 "成功时以 done 收尾，流开始后生成失败时发送带 message 的 error 事件。"
             ),
         },
@@ -46,6 +48,11 @@ class StartConversationRequest(BaseModel):
 class SendMessageRequest(BaseModel):
     text: str
     model_options: dict[str, object] | None = Field(default=None, alias="model_config")
+    attachments: list[ChatAttachment] = Field(
+        default_factory=list,
+        max_length=MAX_ATTACHMENTS,
+        description="仅本轮提供给模型参考的小说资料。聊天历史保留引用标签。",
+    )
 
 
 class ConversationSummary(BaseModel):
@@ -111,11 +118,11 @@ async def start_conversation(
     "/{conversation_id}/messages",
     response_class=StreamingResponse,
     summary="发送会话消息",
-    description="向已有会话发送新消息。可以传入本次模型配置，省略时使用会话已保存的配置。",
+    description="向已有会话发送新消息，可引用小说资料。省略模型配置时使用会话已保存的配置。",
     response_description="续聊回复的 SSE 事件流。",
     responses={
         200: {"content": _SSE_CONTENT},
-        400: {"description": "消息、模型配置或会话历史无法使用。"},
+        400: {"description": "消息、模型配置、会话历史或引用资料无法使用。"},
         404: {"description": "找不到当前小说下的会话。"},
         409: {"description": "小说或会话正在处理。"},
     },
@@ -125,7 +132,10 @@ async def send_message(
 ) -> StreamingResponse:
     """流式回复已有会话的新消息。"""
     events = application.send_message(
-        conversation_id, body.text, model_config=body.model_options
+        conversation_id,
+        body.text,
+        model_config=body.model_options,
+        attachments=body.attachments,
     )
     return await _stream_response(events)
 
@@ -133,7 +143,7 @@ async def send_message(
 @router.get(
     "/{conversation_id}/messages",
     summary="读取聊天历史",
-    description="读取会话已保存的用户消息和助手文本。会话存在但尚无检查点时返回空列表。",
+    description="读取会话已保存的用户消息、引用标签和助手文本。尚无检查点时返回空列表。",
     response_description="按会话顺序排列的聊天消息。",
     responses={
         404: {"description": "找不到当前小说下的会话。"},
@@ -226,6 +236,6 @@ async def _stream_response(
     return ConversationStreamingResponse(encode_events(), events)
 
 
-def _sse(event: ChatEvent | dict[str, str]) -> str:
+def _sse(event: ChatEvent) -> str:
     """将一个聊天事件编码成一条 SSE 消息。"""
     return f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
