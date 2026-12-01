@@ -16,6 +16,7 @@ def build_model_messages(
     if not summary or end_id is None:
         return messages
 
+    # 从第三条开始找边界，保护系统提示词和首轮小说资料。
     for index, message in enumerate(
         messages[_PRESERVED_PREFIX_MESSAGES:], start=_PRESERVED_PREFIX_MESSAGES
     ):

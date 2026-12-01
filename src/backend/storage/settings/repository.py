@@ -49,7 +49,8 @@ class ModelProfileRepository:
 
     async def set_default(self, profile_id: int) -> bool:
         async with self._session_factory.begin() as session:
-            # 以写入开始事务。若目标不存在，回滚对旧默认的修改。
+            # 先清旧默认，再设新默认，避免触发只能有一个默认值的唯一索引。
+            # 目标不存在时回滚整个事务，恢复旧默认。
             await session.execute(
                 update(ModelProfileRow)
                 .where(ModelProfileRow.is_default.is_(True))

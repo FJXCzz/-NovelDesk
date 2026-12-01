@@ -136,6 +136,7 @@ class InitialContextBuilder:
         """按字数选择能完整放下的近期章节，再批量读取正文。"""
         chapter_ids: list[int] = []
         remaining = recent_prose_chars
+        # 先用目录里的长度向前选整章，再读取入选正文，避免加载其余章节。
         for chapter in reversed(previous):
             if not chapter.content_chars:
                 continue

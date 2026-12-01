@@ -33,6 +33,7 @@ class ModelMessagesMiddleware(AgentMiddleware):
 
     def _prepare_request(self, request):
         """依次应用历史摘要、清理引用元数据，并附上本轮模型资料。"""
+        # 先派生摘要视图，再处理请求副本上的附件。检查点继续保存原始消息。
         compression = request.state.get("compression")
         messages = (
             build_model_messages(request.messages, compression)

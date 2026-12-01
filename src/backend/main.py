@@ -39,6 +39,7 @@ def create_app(data_dir: str | Path = "data") -> FastAPI:
             session_factory = create_session_factory(engine)
             await seed_default_prompts(session_factory)
 
+            # 会话目录在业务库，图状态由这个独立保存器按会话 ID 管理。
             async with AsyncSqliteSaver.from_conn_string(
                 str(directory / "checkpoints.sqlite")
             ) as checkpointer:

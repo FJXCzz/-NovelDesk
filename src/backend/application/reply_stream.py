@@ -197,6 +197,7 @@ class _ProposalStream:
                     if pending is not proposal
                 }
 
+        # 完整模型结果仍未绑定的分片预览无法收到工具回执，在此结束。
         bound = {proposal.proposal_id for proposal in self._pending.values()}
         emitted = set()
         for proposal in self._indices.values():

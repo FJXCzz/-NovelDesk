@@ -5,3 +5,11 @@
 从项目根目录运行 `uv run uvicorn src.backend.main:app`。数据目录默认为 `data`，可用 `NOVELDESK_DATA_DIR` 指定。
 
 各包的职责见 [API](api/README.md)、[应用层](application/README.md)、[上下文](context/README.md)、[Agent 核心](core/README.md) 和 [存储](storage/README.md)。代码行为变更时，同步更新对应包的 README。
+
+## 启动和请求流程
+
+在项目根目录先运行 `uv sync`，再运行上面的启动命令，打开 `http://127.0.0.1:8000/docs`。可以通过设置接口创建模型配置并设为默认，再创建小说和发送消息。生成请求需要给后端进程配置相应模型凭据。
+
+FastAPI 的 `lifespan` 打开业务数据库，初始化表和默认提示词，再打开独立的检查点库。仓储、设置服务和应用实例注册表放进 `app.state` 供路由使用。小说资料查询经 API 调用仓储。聊天经 API 借用 `NovelApplication`，再由应用层组织上下文和 Agent，并把应用事件转换成 SSE。关闭服务时依次停止注册表扫描、关闭检查点连接和释放 SQLAlchemy 引擎。使用一个 worker，保证会话生成和删除共享同一套进程内运行标记。
+
+前端初版使用手动选卡。自动推荐、自动压缩和主动停止暂缓。

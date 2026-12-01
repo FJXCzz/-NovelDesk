@@ -101,6 +101,7 @@ class NovelApplication:
                 max_chars,
                 recent_prose_chars,
             )
+            # 首轮资料单独保存，聊天历史和压缩都依赖开头两条消息的固定位置。
             messages = [
                 SystemMessage(content=prompt),
                 HumanMessage(content=context),
@@ -169,6 +170,7 @@ class NovelApplication:
                 )
                 agent = self._create_agent(llm_config)
 
+                # 同一线程恢复历史。若首轮只登记了目录，拒绝在空状态上续聊。
                 snapshot = await agent.aget_state(
                     {"configurable": {"thread_id": conversation_id}}
                 )
