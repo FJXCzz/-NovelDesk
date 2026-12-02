@@ -17,13 +17,14 @@
 ```json
 {
   "name": "写作模型",
+  "api_key": "your-provider-key",
   "config": {"model": "your-model", "model_provider": "openai", "temperature": 0.7},
   "supported_reasoning_efforts": ["low", "high"],
   "default_reasoning_effort": "low"
 }
 ```
 
-不提供思考程度选项的模型使用空列表和空默认值。默认思考程度必须位于支持列表里。模型地址、生成参数和额外选项属于 `config`，API 密钥由后端运行环境提供。`profiles` 的字典键在 JSON 中是字符串，`default_profile_id`、创建响应的 `id` 和聊天请求的 `model_profile_id` 都是整数。首次发送与续聊提交配置 ID 和可选覆盖，选区改写只使用当前全局默认。
+不提供思考程度选项的模型使用空列表和空默认值。默认思考程度必须位于支持列表里。请求顶层的 `api_key` 由后端写入数据库 `config` JSON。更新时省略该字段保留原值，传新值替换，传 `null` 清除。读取模型目录只返回普通配置和 `has_api_key`。`profiles` 的字典键在 JSON 中是字符串，`default_profile_id`、创建响应的 `id` 和聊天请求的 `model_profile_id` 都是整数。首次发送与续聊提交配置 ID 和可选覆盖，选区改写只使用当前全局默认。
 
 ## 路由、应用与仓储
 

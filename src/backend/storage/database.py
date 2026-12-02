@@ -16,7 +16,8 @@ from .base import Base
 def create_db_engine(db_path: str | Path) -> AsyncEngine:
     """为指定的 SQLite 文件创建异步引擎。"""
     url = URL.create("sqlite+aiosqlite", database=str(db_path))
-    engine = create_async_engine(url)
+    # 设置库写入模型凭据，SQL 错误中隐藏参数值。
+    engine = create_async_engine(url, hide_parameters=True)
 
     @event.listens_for(engine.sync_engine, "connect")
     def configure_connection(dbapi_connection, _connection_record) -> None:

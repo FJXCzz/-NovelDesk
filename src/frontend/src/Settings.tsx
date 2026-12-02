@@ -2,13 +2,14 @@ import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, FileText, Plus, RotateCw, Settings2, Trash2 } from 'lucide-react'
 import { api } from './api'
-import { presets, type Preset, type Profile, type ProfileCatalog, type PromptCatalog, type PromptVersion } from './types'
+import { presets, type Preset, type Profile, type ProfileCatalog, type ProfileInput, type PromptCatalog, type PromptVersion } from './types'
 import { Feedback, IconButton } from './ui'
 
 const profileEndpoint = '/settings/model-profiles'
 const profilesKey = ['profiles'] as const
 const emptyProfile: Profile = {
   name: '',
+  has_api_key: false,
   config: { model: '', model_provider: 'openai' },
   supported_reasoning_efforts: [],
   default_reasoning_effort: null,
@@ -55,20 +56,21 @@ function Models() {
     setSelected(value)
   }
 
-  function save(value: Profile) {
-    action.mutate(async () => {
-      if (chosen === 'new') {
-        const { id } = await api<{ id: number }>(profileEndpoint, 'POST', value)
-        client.setQueryData<ProfileCatalog>(profilesKey, (catalog) => ({
-          default_profile_id: catalog?.default_profile_id ?? null,
-          profiles: { ...catalog?.profiles, [id]: value },
-        }))
-        setSelected(id)
+  function save(value: ProfileInput) {
+    if (chosen === 'new') {
+      const request = api<{ id: number }>(profileEndpoint, 'POST', value)
+      action.mutate(async () => {
+        const { id } = await request
+        // 从后端读取已经过滤了凭据的配置，供设置页和聊天复用。
         await client.invalidateQueries({ queryKey: profilesKey })
+        setSelected(id)
         return '模型配置已创建'
-      }
-      const catalog = await api<ProfileCatalog>(`${profileEndpoint}/${chosen}`, 'PUT', value)
-      client.setQueryData(profilesKey, catalog)
+      })
+      return
+    }
+    const request = api<ProfileCatalog>(`${profileEndpoint}/${chosen}`, 'PUT', value)
+    action.mutate(async () => {
+      client.setQueryData(profilesKey, await request)
       return '模型配置已保存'
     })
   }
@@ -113,12 +115,14 @@ function Models() {
 
 function ProfileForm({ profile, busy, isNew, isDefault, save, chooseDefault, remove }: {
   profile: Profile; busy: boolean; isNew: boolean; isDefault: boolean
-  save: (profile: Profile) => void; chooseDefault?: () => void; remove?: () => void
+  save: (profile: ProfileInput) => void; chooseDefault?: () => void; remove?: () => void
 }) {
   const [name, setName] = useState(profile.name)
   const [model, setModel] = useState(profile.config.model)
   const [provider, setProvider] = useState(profile.config.model_provider)
   const [baseUrl, setBaseUrl] = useState(profile.config.base_url ?? '')
+  const [apiKey, setApiKey] = useState('')
+  const [clearApiKey, setClearApiKey] = useState(false)
   const [values, setValues] = useState<Record<NumberField, string>>(() => ({
     temperature: String(profile.config.temperature ?? ''),
     max_tokens: String(profile.config.max_tokens ?? ''),
@@ -156,9 +160,11 @@ function ProfileForm({ profile, busy, isNew, isDefault, save, chooseDefault, rem
       save({
         name: name.trim(),
         config,
+        ...(clearApiKey ? { api_key: null } : apiKey.trim() ? { api_key: apiKey.trim() } : {}),
         supported_reasoning_efforts: choices,
         default_reasoning_effort: choices.includes(defaultEffort) ? defaultEffort : null,
       })
+      setApiKey('')
     } catch (error) { setError(error) }
   }
 
@@ -170,8 +176,17 @@ function ProfileForm({ profile, busy, isNew, isDefault, save, chooseDefault, rem
         <label>模型名<input required value={model} onChange={(event) => setModel(event.target.value)} placeholder="供应商提供的模型标识" /></label>
         <label>供应商<input required value={provider} onChange={(event) => setProvider(event.target.value)} placeholder="openai" /></label>
         <label>API 地址<input type="url" value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="使用供应商默认地址" /></label>
+        <label>API Key<input type="password" autoComplete="new-password" spellCheck={false} value={apiKey}
+          disabled={clearApiKey} onChange={(event) => setApiKey(event.target.value)}
+          placeholder={profile.has_api_key ? '已配置，留空保留原值' : '填写模型供应商的 API Key'} /></label>
       </div>
-      <p className="form-hint">API 密钥通过后端进程的环境变量配置。</p>
+      {profile.has_api_key && <p className="form-hint">
+        <label><input type="checkbox" checked={clearApiKey} onChange={(event) => {
+          setClearApiKey(event.target.checked)
+          if (event.target.checked) setApiKey('')
+        }} />清除已保存的 Key</label>
+      </p>}
+      <p className="form-hint">Key 以明文保存在本机数据库，保存后只显示配置状态。</p>
       <details>
         <summary>生成与推理参数</summary>
         <div className="form-fields">

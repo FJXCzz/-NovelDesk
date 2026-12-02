@@ -1,19 +1,44 @@
 """管理 NovelDesk 全局模型配置的 HTTP 接口。"""
 
+from collections.abc import Awaitable, Callable
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.routing import APIRoute
 from pydantic import BaseModel
 
 from ...application.settings import SettingsConflictError, SettingsItemNotFoundError
 from ...application.settings.model_profiles import (
-    ModelProfile,
     ModelProfileCatalog,
+    ModelProfileInput,
     ModelProfiles,
     ProfileId,
 )
 
-router = APIRouter(prefix="/model-profiles", tags=["模型配置"])
+
+class ModelProfileRoute(APIRoute):
+    """保存请求含密钥，校验失败时避免回显输入值。"""
+
+    def get_route_handler(self) -> Callable[[Request], Awaitable[Response]]:
+        handle = super().get_route_handler()
+
+        async def validate_request(request: Request) -> Response:
+            try:
+                return await handle(request)
+            except RequestValidationError as error:
+                details = [
+                    {"loc": item["loc"], "msg": item["msg"], "type": item["type"]}
+                    for item in error.errors()
+                ]
+                raise HTTPException(status_code=422, detail=details) from None
+
+        return validate_request
+
+
+router = APIRouter(
+    prefix="/model-profiles", tags=["模型配置"], route_class=ModelProfileRoute
+)
 
 
 async def _model_profiles(request: Request) -> ModelProfiles:
@@ -40,7 +65,7 @@ class CreatedModelProfile(BaseModel):
 
 @router.post("", status_code=201, summary="新建模型配置")
 async def create_model_profile(
-    body: ModelProfile, profiles: ModelProfilesDependency
+    body: ModelProfileInput, profiles: ModelProfilesDependency
 ) -> CreatedModelProfile:
     return CreatedModelProfile(id=await profiles.create_profile(body))
 
@@ -68,7 +93,7 @@ async def set_default_model_profile(
     response_description="更新后的配置集合及默认选择。",
 )
 async def save_model_profile(
-    profile_id: ProfileId, body: ModelProfile, profiles: ModelProfilesDependency
+    profile_id: ProfileId, body: ModelProfileInput, profiles: ModelProfilesDependency
 ) -> ModelProfileCatalog:
     try:
         return await profiles.save_profile(profile_id, body)

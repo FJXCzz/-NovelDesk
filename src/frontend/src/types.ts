@@ -19,10 +19,12 @@ export type Attachment = { kind: Kind; resource_id?: number | null; content?: st
 export type Message = { role: 'user' | 'assistant'; text: string; attachments?: Attachment[] }
 export type Profile = {
   name: string
+  has_api_key: boolean
   config: { model: string; model_provider: string; base_url?: string; [key: string]: unknown }
   supported_reasoning_efforts: string[]
   default_reasoning_effort: string | null
 }
+export type ProfileInput = Omit<Profile, 'has_api_key'> & { api_key?: string | null }
 export type ProfileCatalog = { profiles: Record<number, Profile>; default_profile_id: number | null }
 export type PromptVersion = { name: string; content: string }
 export type PromptCatalog = { versions: Record<string, PromptVersion>; default_version: string | null }
