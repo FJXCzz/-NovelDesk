@@ -4,7 +4,9 @@ NovelDesk 是小说写作工作台。会话用于构思和生成，小说资料�
 
 ## 在 Windows 本机运行
 
-前端使用 Node.js、npm、React、TypeScript 和 Vite。开发验证使用 Node.js 24。先从 NovelDesk 仓库根目录启动 FastAPI。
+直接双击仓库根目录的 [start.cmd](../../start.cmd)，或在 PowerShell 中运行 `.\start.cmd`。脚本检查 uv 和 npm。首次缺少前端依赖时会按锁文件安装，后端依赖由 `uv run --locked` 同步。前后端各打开一个终端显示日志，等两边都启动后，访问 <http://127.0.0.1:5173/>。停止时在两个终端分别按 Ctrl+C。更新前端锁文件后，可在前端目录手动运行一次 `npm.cmd ci`。
+
+也可以分别启动。前端使用 Node.js、npm、React、TypeScript 和 Vite。开发验证使用 Node.js 24。先从 NovelDesk 仓库根目录启动 FastAPI。
 
 ```powershell
 uv sync
