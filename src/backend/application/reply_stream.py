@@ -11,7 +11,8 @@ from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, Tool
 from langgraph.graph.state import CompiledStateGraph
 from pydantic_core import from_json
 
-from ..core.tools.proposals import PROPOSAL_KINDS, ProposalContext, ProposalKind
+from ..core.runtime_context import AgentRuntimeContext
+from ..core.tools.proposals import PROPOSAL_KINDS, ProposalKind
 from .conversation_types import ChatEvent
 
 _TEXT_FIELDS = {
@@ -250,7 +251,7 @@ async def stream_reply(
     agent: CompiledStateGraph,
     conversation_id: str,
     messages: list[BaseMessage],
-    context: ProposalContext,
+    context: AgentRuntimeContext,
 ) -> AsyncGenerator[ChatEvent, None]:
     """复用同一条应用事件流发送助手文字与候选稿。"""
     yield {"type": "conversation", "conversation_id": conversation_id}

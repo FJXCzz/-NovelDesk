@@ -1,0 +1,15 @@
+.capability-options, .saved-capabilities { max-height: min(36vh, 320px); overflow: auto; }
+.capability-group { display: grid; gap: 5px; padding: 8px 0; }
+.capability-group + .capability-group { border-top: 1px solid var(--line); }
+.capability-heading { display: flex; align-items: center; gap: 7px; font-size: 12px; }
+.capability-heading strong { margin-right: auto; font-weight: 600; }
+.capability-heading button { padding: 2px 7px; font-size: 11px; }
+.capability-choice { display: flex; align-items: flex-start; gap: 7px; font-size: 12px; cursor: pointer; padding: 3px 0; }
+.capability-choice input { flex: 0 0 auto; margin-top: 3px; }
+.capability-choice span { min-width: 0; overflow-wrap: anywhere; }
+.capability-choice small { display: block; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+.capability-hint { font-size: 11px; color: var(--muted); line-height: 1.5; margin: 3px 0; overflow-wrap: anywhere; }
+.saved-capabilities { margin-bottom: 6px; }
+.skill-form > label:not(.capability-choice) { display: grid; gap: 6px; margin-top: 12px; }
+.skill-form textarea { width: 100%; resize: vertical; }
+.skill-form > .capability-choice { display: flex; margin-top: 14px; }

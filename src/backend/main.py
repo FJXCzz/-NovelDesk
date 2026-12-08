@@ -22,7 +22,11 @@ from .application.settings.model_profiles import ModelProfiles
 from .application.settings.prompts import PromptSettings
 from .storage.database import create_db_engine, create_session_factory, init_db
 from .storage.novel.repository import NovelRepository
-from .storage.settings.repository import ModelProfileRepository, PromptVersionRepository
+from .storage.settings.repository import (
+    ModelProfileRepository,
+    PromptVersionRepository,
+    SkillRepository,
+)
 from .storage.settings.seed import seed_default_prompts
 
 
@@ -52,6 +56,8 @@ def create_app(data_dir: str | Path = "data") -> FastAPI:
                 prompt_settings = PromptSettings(
                     PromptVersionRepository(session_factory)
                 )
+                skill_repository = SkillRepository(session_factory)
+                application.state.skill_repository = skill_repository
                 application.state.model_profiles = model_profiles
                 application.state.prompt_settings = prompt_settings
                 application.state.checkpointer = checkpointer
@@ -63,6 +69,7 @@ def create_app(data_dir: str | Path = "data") -> FastAPI:
                         prompt_settings,
                         checkpointer,
                         model_profiles,
+                        skill_repository,
                     )
 
                 # 实例与运行标记是进程内共享的。使用一个 worker 才能协调生成与删除。

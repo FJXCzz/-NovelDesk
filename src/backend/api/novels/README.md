@@ -8,7 +8,7 @@
 | --- | --- |
 | `POST /novels` | 新建项目和小说 ID，状态码为 `201`。请求体传 `{}` 可以创建空白项目。 |
 | `GET /novels` | 按更新时间倒序排列的小说列表。 |
-| `GET /novels/{novel_id}/conversations` | 会话 ID、标题、预设和时间。小说存在但没有会话时返回空列表，小说不存在时返回 `404`。 |
+| `GET /novels/{novel_id}/conversations` | 会话 ID、标题、预设、时间和 `agent_config`。小说存在但没有会话时返回空列表，小说不存在时返回 `404`。 |
 | `POST /novels/{novel_id}/conversations` | 新建会话并用 SSE 返回首轮回复。 |
 | `POST /novels/{novel_id}/conversations/{conversation_id}/messages` | 用 SSE 返回续聊回复。 |
 | `GET /novels/{novel_id}/conversations/{conversation_id}/messages` | 返回已保存的聊天消息及用户消息的引用标签。 |
@@ -18,6 +18,25 @@
 首次发送可传整数 `model_profile_id` 和 `reasoning_effort`。省略配置 ID 时，后端选用并记住当时的全局默认配置。续聊省略这两个字段时沿用已保存的选择，切换配置 ID 时原来的思考程度覆盖清除。传 `reasoning_effort: null` 可恢复所选配置的默认思考程度。会话列表返回这两个字段，便于恢复模型选择。会话始终按配置 ID 读取模型。
 
 全局配置的读写见 [模型配置 API](../README.md#全局模型配置)。显式指定的思考程度必须在所选配置的支持列表内。没有可用默认时，用户需要先设置默认或在新会话选择一套配置。
+
+## 会话工具与 Skills
+
+新建会话的请求体可传：
+
+```json
+{
+  "text": "请检查当前的大纲",
+  "preset_id": "outline",
+  "agent_config": {
+    "tool_names": ["propose_chapter_outlines"],
+    "skill_ids": [1, 3]
+  }
+}
+```
+
+`tool_names` 从 `GET /settings/tools` 取得，`skill_ids` 从 `GET /settings/skills` 取得已启用的 ID。未知工具、停用或不存在的 Skill 返回 400，尚未登记会话。省略配置默认选择全部业务工具、无 Skill。显式空列表可以关闭全部业务工具或 Skills。选了 Skill 时自动提供 `load_skill`，它无需出现在 tool_names 中。
+
+会话目录返回创建时保存的 `agent_config`。续聊请求只使用已有的能力选择，并可照常切换模型。Skill 回执作为内部工具消息保存；画布只在候选工具调用时产生候选事件。
 
 ## 首次发送的资料预算
 

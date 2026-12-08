@@ -18,6 +18,21 @@
 
 默认选择和提示词编辑应用于之后新建的会话。已有会话从检查点恢复开聊时保存的系统提示词，删除版本后也能继续使用该历史。
 
+## Skills 和业务工具
+
+| 接口 | 用途 |
+| --- | --- |
+| `GET /settings/tools` | 返回可勾选业务工具的数组，每项含 `name`、`description`。 |
+| `GET /settings/skills` | 列出所有 Skill 摘要，含 `id`、`name`、`description`、`enabled`、创建与更新时间。 |
+| `GET /settings/skills/{skill_id}` | 读取详情，额外返回完整 `content`。 |
+| `POST /settings/skills` | 创建 Skill，返回 201 和详情。 |
+| `PUT /settings/skills/{skill_id}` | 修改 Skill，返回详情。 |
+| `DELETE /settings/skills/{skill_id}` | 删除 Skill，返回 204。 |
+
+创建和修改请求使用 `{"name":"章节检查","description":"检查章节的叙事连贯性","content":"# 检查指南\n……","enabled":true}`。前三个字符串必填且不得为空白，enabled 默认 true。ID 由数据库分配，名称唯一，重复时返回 409。查找不存在的 ID 返回 404。停用后新会话不能选中该 Skill，已有会话的加载工具也不能再读取它。
+
+新会话从工具目录勾选名称、从已启用的 Skill 目录勾选 ID。读取工具由后端自动加入。技能详情及完整正文按需查询。
+
 ## 读取与写入链路
 
 模型与提示词路由都从 `request.app.state` 取得启动时创建的共享服务。模型 Key 通过保存请求的 `api_key` 字段提交，返回的配置仅包含 `has_api_key`。创建、编辑和设默认分别有独立操作。提示词按预设 ID 和版本 ID 定位，同一键再次保存会更新名称和正文，默认标记由专用接口修改。设置页返回的目录由应用层聚合仓储读出的记录。

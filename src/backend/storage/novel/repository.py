@@ -362,13 +362,18 @@ class NovelRepository:
         novel_id: int,
         *,
         preset: str,
+        agent_config: dict[str, object],
         title: str = "",
         model_config: dict[str, object] | None = None,
     ) -> Conversation:
-        """登记会话及其模型配置，返回创建的记录。"""
+        """登记会话及其模型和能力配置，返回创建的记录。"""
         return await self._insert(
             Conversation(
-                novel_id=novel_id, preset=preset, title=title, model_config=model_config
+                novel_id=novel_id,
+                preset=preset,
+                title=title,
+                model_config=model_config,
+                agent_config=agent_config,
             )
         )
 

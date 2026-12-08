@@ -4,7 +4,7 @@
 
 ## 聊天与候选流
 
-首次发送和续聊都注册同一份候选工具。应用层创建本次运行的 `ProposalContext`，再调用 `reply_stream.py`。模型可为新章纲填写所属卷序，工具在当前小说中解析正式卷 ID。附带资料由模型请求中间件临时加入输入。
+首次发送根据 `AgentConfig` 注册用户勾选的业务工具和 Skill 读取能力，续聊按会话保存的配置重新创建 Agent。应用层创建本次运行的 `AgentRuntimeContext`，再调用 `reply_stream.py`。模型可为新章纲填写所属卷序，工具在当前小说中解析正式卷 ID。附带资料由模型请求中间件临时加入输入。
 
 续聊可带 `attachments`。`send_message()` 用 `AttachmentBuilder` 读取并校验所选资料，把本轮需要的全文放入运行时上下文，把轻量引用写进用户消息的 `additional_kwargs`。引用与原始用户文字一起进入检查点。`get_history()` 读取这些引用供前端展示。首次发送按预设和请求中的字符预算准备资料，省略预算时使用上下文模块的默认值。
 
@@ -13,6 +13,16 @@
 ## 模型配置和提示词
 
 [设置服务](settings/README.md) 管理模型配置和提示词版本。`NovelApplication` 决定本轮的模型配置 ID 与思考程度，再按 ID 查配置。新会话记住选中的 ID，设置页修改某套配置会在使用它的会话下次发送时生效。默认提示词由设置服务读取并在首次发送时保存到检查点。
+
+## 会话级工具与 Skills
+
+`conversation_types.py` 的 `AgentConfig` 保存两个列表。首次发送未指定时，使用全部注册的业务工具，Skill 列表为空。明确传空列表时该能力不启用。
+
+1. `start_conversation()` 校验 Skill 都存在且处于启用状态，取回所选 Skill 的 ID、名称和简介，再调用 `PromptSettings.build_system_prompt()` 生成首轮系统消息。
+2. `_create_agent()` 通过工具注册表按名称取出工具，选择了任一 Skill 时自动添加 `load_skill`。
+3. 创建会话时把 `agent_config` 和 `model_config` 写入会话目录。首轮三条消息和后续图状态随检查点保存。
+4. `send_message()` 使用原会话的能力选择重建 Agent。保存的系统消息仍从原线程恢复，Skill 目录因此保持首轮的内容和顺序。
+5. 每轮把仓储和允许的 Skill ID 集合放入 `AgentRuntimeContext`。模型需要详细指南时调用 `load_skill(skill_id)`，工具判断范围及启用状态，再返回当前正文。即使设置页后来停用、删除或修改简介，旧会话的目录仍保留当初保存的版本。历史上已经加载的正文仍存在于历史消息中。Skill 回执作为 ToolMessage 进入检查点，聊天和画布事件沿用原协议。
 
 ## 画布改写
 

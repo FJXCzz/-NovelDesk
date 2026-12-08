@@ -1,10 +1,88 @@
-"""按行管理模型配置和提示词版本。"""
+"""按行管理模型配置、提示词版本和 Skills。"""
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import load_only
 
-from .models import ModelProfileRow, PromptVersionRow
+from .models import ModelProfileRow, PromptVersionRow, SkillRow
+
+
+class SkillRepository:
+    """管理 Skill 正文与目录，所有查询均按 ID 定位。"""
+
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+        self._session_factory = session_factory
+
+    async def list_skills(self) -> list[SkillRow]:
+        async with self._session_factory() as session:
+            return list(
+                await session.scalars(
+                    select(SkillRow)
+                    .options(
+                        load_only(
+                            SkillRow.id,
+                            SkillRow.name,
+                            SkillRow.description,
+                            SkillRow.enabled,
+                            SkillRow.created_at,
+                            SkillRow.updated_at,
+                        )
+                    )
+                    .order_by(SkillRow.id)
+                )
+            )
+
+    async def get(self, skill_id: int) -> SkillRow | None:
+        async with self._session_factory() as session:
+            return await session.get(SkillRow, skill_id)
+
+    async def get_enabled_summaries(
+        self, skill_ids: list[int]
+    ) -> list[tuple[int, str, str]]:
+        """只查询生成系统提示词所需的 ID、名称和简介。"""
+        async with self._session_factory() as session:
+            rows = await session.execute(
+                select(SkillRow.id, SkillRow.name, SkillRow.description)
+                .where(SkillRow.id.in_(skill_ids), SkillRow.enabled.is_(True))
+                .order_by(SkillRow.id)
+            )
+            return [(row.id, row.name, row.description) for row in rows]
+
+    async def create(
+        self, *, name: str, description: str, content: str, enabled: bool
+    ) -> SkillRow:
+        async with self._session_factory.begin() as session:
+            row = SkillRow(
+                name=name, description=description, content=content, enabled=enabled
+            )
+            session.add(row)
+            await session.flush()
+            return row
+
+    async def update(
+        self, skill_id: int, *, name: str, description: str, content: str, enabled: bool
+    ) -> SkillRow | None:
+        async with self._session_factory.begin() as session:
+            return await session.scalar(
+                update(SkillRow)
+                .where(SkillRow.id == skill_id)
+                .values(
+                    name=name, description=description, content=content, enabled=enabled
+                )
+                .returning(SkillRow)
+            )
+
+    async def delete(self, skill_id: int) -> bool:
+        async with self._session_factory.begin() as session:
+            return (
+                await session.scalar(
+                    delete(SkillRow)
+                    .where(SkillRow.id == skill_id)
+                    .returning(SkillRow.id)
+                )
+                is not None
+            )
 
 
 class ModelProfileRepository:

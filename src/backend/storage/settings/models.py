@@ -1,9 +1,24 @@
-"""模型配置和提示词版本的数据库表。"""
+"""模型配置、提示词版本和 Skills 的数据库表。"""
+
+from typing import ClassVar
 
 from sqlalchemy import JSON, Boolean, Index, Integer, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from ..base import Base
+from ..base import Base, TimestampMixin
+
+
+class SkillRow(TimestampMixin, Base):
+    """一个可按需加载的自定义 Skill。"""
+
+    __tablename__ = "skills"
+    __table_args__: ClassVar = {"sqlite_autoincrement": True}
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(Text, unique=True)
+    description: Mapped[str] = mapped_column(Text)
+    content: Mapped[str] = mapped_column(Text)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
 class ModelProfileRow(Base):

@@ -35,6 +35,12 @@ npm.cmd run preview
 
 构建输出位于 `dist/`。部署时同源提供这些静态文件与 `/api` 反向代理，并确保代理及时转发 SSE 分片。依赖范围记录在 `package.json`，解析后的版本记录在 `package-lock.json`。
 
+## 自定义 Skills
+
+在「设置 → Skills」中新建、编辑、停用或删除 Skill。名称、简介和完整 Markdown 指南分别填写。简介描述适用任务，正文写具体执行规则。启用后的 Skill 可分配给新会话。
+
+开始新会话时展开「工具与 Skills」，可自由勾选业务工具和已启用的 Skills。默认选择全部业务工具，Skill 默认不选。相同写作预设的两个会话可以使用不同能力组合。选择了 Skill 后后端自动加入读取工具，首次发送时保存选择及系统提示词中的 Skill 目录。已有会话展示已保存的选择，续聊沿用。设置页后续修改 Skill 正文时，再次加载会读取最新版。停用或删除后无法再加载该 Skill。
+
 ## 工作区布局
 
 - 先进入小说库，或回到浏览器记住的上一本小说。可以创建空白项目，再进入工作区编辑故事资料。
@@ -71,7 +77,8 @@ npm.cmd run preview
 
 | 文件 | 职责 |
 | --- | --- |
-| `src/App.tsx`、`Library.tsx`、`Settings.tsx` | 网页入口、小说库、全局模型配置和提示词版本。 |
+| `src/App.tsx`、`Library.tsx`、`Settings.tsx` | 网页入口、小说库、全局模型配置、提示词版本和 Skills 设置入口。 |
+| `src/Skills.tsx`、`AgentCapabilities.tsx` | Skill 设置页增删改查、动态工具和 Skill 选择及已保存能力展示。 |
 | `src/Workspace.tsx`、`layout.tsx` | 工作区层级和分栏。隐藏主栏时保留会话流和各视图的状态。 |
 | `src/Materials.tsx` | 分类浏览、按需加载详情和章节滚动。 |
 | `src/Chat.tsx`、`stream.ts` | 会话历史、发送配置、引用选择、POST SSE 解析与候选状态更新。 |

@@ -5,7 +5,7 @@ from langchain_core.messages import HumanMessage
 from langgraph.runtime import Runtime
 
 from ....context.attachments import ATTACHMENT_METADATA_KEY
-from ...tools.proposals import ProposalContext
+from ...runtime_context import AgentRuntimeContext
 from .messages import build_model_messages
 from .state import CompressionRecord, WritingAgentState
 
@@ -55,7 +55,7 @@ class ModelMessagesMiddleware(AgentMiddleware):
                 )
 
         context = request.runtime.context
-        if isinstance(context, ProposalContext) and context.model_context:
+        if isinstance(context, AgentRuntimeContext) and context.model_context:
             # 附件原文只进入本轮模型请求，检查点保留用户文字和轻量引用。
             for index in range(len(messages) - 1, -1, -1):
                 message = messages[index]

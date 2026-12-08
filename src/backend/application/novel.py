@@ -20,10 +20,12 @@ from ..context.initial import (
 from ..core.llm.config import LLMConfig
 from ..core.llm.factory import create_model
 from ..core.runners.react_loop.factory import create_writing_agent
-from ..core.tools.proposals import PROPOSAL_TOOLS, ProposalContext
+from ..core.runtime_context import AgentRuntimeContext
+from ..core.tools.registry import select_tools
 from ..storage.novel.models import Conversation
 from ..storage.novel.repository import NovelRepository
-from .conversation_types import ChatEvent, ChatMessage
+from ..storage.settings.repository import SkillRepository
+from .conversation_types import AgentConfig, ChatEvent, ChatMessage
 from .presets import PRESETS, WritingPreset
 from .reply_stream import stream_reply
 from .rewrites import SelectionRewriteResult, rewrite_selection
@@ -53,11 +55,13 @@ class NovelApplication:
         prompts: PromptSettings,
         checkpointer: BaseCheckpointSaver,
         model_profiles: ModelProfiles,
+        skill_repository: SkillRepository,
     ) -> None:
         self._novel_id = novel_id
         self._repository = repository
         self._prompts = prompts
         self._model_profiles = model_profiles
+        self._skill_repository = skill_repository
         self._checkpointer = checkpointer
         self._context_builder = InitialContextBuilder(repository)
         self._attachment_builder = AttachmentBuilder(repository)
@@ -74,6 +78,7 @@ class NovelApplication:
         text: str,
         *,
         preset_id: str,
+        agent_config: AgentConfig | None = None,
         model_profile_id: int | None = None,
         reasoning_effort: str | None = None,
         target_chapter_id: int | None = None,
@@ -92,8 +97,22 @@ class NovelApplication:
             if await self._repository.get_novel(self._novel_id) is None:
                 raise NovelNotFoundError(f"找不到小说 {self._novel_id}。")
 
-            proposal_context = ProposalContext(self._novel_id, self._repository)
-            prompt = await self._prompts.default_content(preset_id)
+            capabilities = agent_config or AgentConfig()
+            skills = await self._skill_repository.get_enabled_summaries(
+                capabilities.skill_ids
+            )
+            missing = set(capabilities.skill_ids) - {
+                skill_id for skill_id, _, _ in skills
+            }
+            if missing:
+                raise ValueError(f"以下 Skill 不存在或已停用：{sorted(missing)}。")
+            runtime_context = AgentRuntimeContext(
+                self._novel_id,
+                self._repository,
+                self._skill_repository,
+                frozenset(capabilities.skill_ids),
+            )
+            prompt = await self._prompts.build_system_prompt(preset_id, skills)
             context = await self._build_first_context(
                 preset,
                 target_chapter_id,
@@ -111,17 +130,18 @@ class NovelApplication:
                 llm_config, selection = await self._conversation_model(
                     model_profile_id=model_profile_id, reasoning_effort=reasoning_effort
                 )
-                agent = self._create_agent(llm_config)
+                agent = self._create_agent(llm_config, capabilities)
                 conversation = await self._repository.create_conversation(
                     self._novel_id,
                     preset=preset_id,
                     model_config=selection,
+                    agent_config=capabilities.model_dump(),
                 )
 
             # 在向客户端发出会话 ID 前登记该 ID，覆盖首轮流式生成。
             with self._generating(conversation.id):
                 async with aclosing(
-                    stream_reply(agent, conversation.id, messages, proposal_context)
+                    stream_reply(agent, conversation.id, messages, runtime_context)
                 ) as events:
                     async for event in events:
                         yield event
@@ -151,9 +171,13 @@ class NovelApplication:
             references, attachment_context = await self._attachment_builder.build(
                 self._novel_id, attachments or []
             )
-            proposal_context = ProposalContext(
+            # 续聊从会话目录恢复能力，系统提示词随已有检查点恢复。
+            capabilities = AgentConfig.model_validate(conversation.agent_config)
+            runtime_context = AgentRuntimeContext(
                 self._novel_id,
                 self._repository,
+                self._skill_repository,
+                frozenset(capabilities.skill_ids),
                 model_context=(
                     "以下是用户为本次消息引用的小说资料。\n\n" + attachment_context
                     if attachment_context
@@ -168,7 +192,7 @@ class NovelApplication:
                     reasoning_effort=reasoning_effort,
                     effort_given=effort_given,
                 )
-                agent = self._create_agent(llm_config)
+                agent = self._create_agent(llm_config, capabilities)
 
                 # 同一线程恢复历史。若首轮只登记了目录，拒绝在空状态上续聊。
                 snapshot = await agent.aget_state(
@@ -190,7 +214,7 @@ class NovelApplication:
             metadata = {ATTACHMENT_METADATA_KEY: references} if references else {}
             messages = [HumanMessage(content=text, additional_kwargs=metadata)]
             async with aclosing(
-                stream_reply(agent, conversation_id, messages, proposal_context)
+                stream_reply(agent, conversation_id, messages, runtime_context)
             ) as events:
                 async for event in events:
                     yield event
@@ -340,10 +364,15 @@ class NovelApplication:
             selection["reasoning_effort"] = effort
         return profile.resolve(effort), selection
 
-    def _create_agent(self, config: LLMConfig) -> CompiledStateGraph:
+    def _create_agent(
+        self, config: LLMConfig, capabilities: AgentConfig
+    ) -> CompiledStateGraph:
         """按本轮配置组装写作 Agent。"""
+        tools = select_tools(
+            capabilities.tool_names, with_skills=bool(capabilities.skill_ids)
+        )
         return create_writing_agent(
-            create_model(config), tools=PROPOSAL_TOOLS, checkpointer=self._checkpointer
+            create_model(config), tools=tools, checkpointer=self._checkpointer
         )
 
     async def _build_first_context(

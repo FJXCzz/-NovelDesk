@@ -1,12 +1,11 @@
 """写作 Agent 的固定候选工具与请求上下文。"""
 
-from dataclasses import dataclass
 from typing import Annotated, Literal
 
 from langchain.tools import ToolRuntime, tool
 from pydantic import BaseModel, Field, PositiveInt
 
-from ...storage.novel.repository import NovelRepository
+from ..runtime_context import AgentRuntimeContext
 
 type ProposalKind = Literal[
     "prose", "overview", "setting_card", "volume_outline", "chapter_outline"
@@ -67,24 +66,13 @@ class ChapterOutlineProposal(OutlineProposal):
     )
 
 
-@dataclass(frozen=True)
-class ProposalContext:
-    """每次 Agent 运行私有的依赖和目标，供工具及中间件读取。"""
-
-    # 小说范围和仓储由应用层提供，工具据此做只读目标定位。
-    novel_id: int
-    repository: NovelRepository
-    # 这是本轮临时提供给模型参考的文字。
-    model_context: str = ""
-
-
 @tool
 async def propose_prose(
     position: Annotated[
         PositiveInt, Field(description="已有章节的章序。例如第 13 章填 13。")
     ],
     content: Annotated[NonEmpty, Field(description="完整候选正文，保留自然段和换行。")],
-    runtime: ToolRuntime[ProposalContext],
+    runtime: ToolRuntime[AgentRuntimeContext],
 ) -> str:
     """用户要求为已有章节写一版或重写整章时，提交完整候选正文供画布审阅。
     用户只讨论情节或点评已有正文时，直接回复。提交候选后可在聊天中简述写作处理。
@@ -113,7 +101,7 @@ async def propose_overview(
         NonEmpty,
         Field(description="可替换当前概况的完整文本，包括故事方向或写作风格。"),
     ],
-    runtime: ToolRuntime[ProposalContext],
+    runtime: ToolRuntime[AgentRuntimeContext],
 ) -> str:
     """用户要求起草或重写当前小说的故事概况时，提交一份完整候选供画布审阅。
     用户只询问已有概况或讨论写作方向时，直接回复。
@@ -135,7 +123,7 @@ async def propose_setting_cards(
         list[CardProposal],
         Field(min_length=1, description="一张或多张完整的设定卡候选。"),
     ],
-    runtime: ToolRuntime[ProposalContext],
+    runtime: ToolRuntime[AgentRuntimeContext],
 ) -> str:
     """用户要求生成或改写设定卡时，提交一张或多张完整候选。
     改写已保存的卡时，target_name 填原卡名称，name 填新版名称。新建卡时省略
@@ -170,7 +158,7 @@ async def propose_volume_outlines(
         list[OutlineProposal],
         Field(min_length=1, description="一份或多份卷纲候选，每项按卷序定位。"),
     ],
-    runtime: ToolRuntime[ProposalContext],
+    runtime: ToolRuntime[AgentRuntimeContext],
 ) -> str:
     """用户要求新拟或重写分卷大纲时，提交一份或多份完整卷纲候选。
     position 填目标卷序。拟新卷时填写建议卷序，重写已有卷时填写原卷序。
@@ -196,7 +184,7 @@ async def propose_chapter_outlines(
         list[ChapterOutlineProposal],
         Field(min_length=1, description="一份或多份章纲候选，每项按全书章序定位。"),
     ],
-    runtime: ToolRuntime[ProposalContext],
+    runtime: ToolRuntime[AgentRuntimeContext],
 ) -> str:
     """用户要求新拟或重写章节大纲时，提交一份或多份完整章纲候选。
     position 填全书章序。拟新章时填写建议章序，重写已有章时填写原章序。
@@ -233,13 +221,13 @@ async def propose_chapter_outlines(
     return _ready(runtime, candidates)
 
 
-def _ready(runtime: ToolRuntime[ProposalContext], items: list[dict]) -> str:
+def _ready(runtime: ToolRuntime[AgentRuntimeContext], items: list[dict]) -> str:
     """把完整候选送入应用流，回给模型一条简短回执。"""
     runtime.stream_writer({"proposal_tool": runtime.tool_call_id, "items": items})
     return f"已提交 {len(items)} 份候选稿，等待用户确认保存。"
 
 
-def _failed(runtime: ToolRuntime[ProposalContext], message: str) -> str:
+def _failed(runtime: ToolRuntime[AgentRuntimeContext], message: str) -> str:
     """结束当前候选预览，并把可纠正的问题回给模型。"""
     runtime.stream_writer({"proposal_tool": runtime.tool_call_id, "message": message})
     return message

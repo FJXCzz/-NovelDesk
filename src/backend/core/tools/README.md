@@ -1,6 +1,6 @@
 # Agent 工具
 
-`proposals.py` 固定提供五个提交候选的工具，三个写作预设共用。
+`proposals.py` 提供五个提交候选的业务工具，三个写作预设都可以按会话选择。
 
 | 工具 | 模型填写的参数 |
 | --- | --- |
@@ -10,13 +10,19 @@
 | `propose_volume_outlines` | `items` 中每项包含建议卷序 `position`、`title`、`outline`。 |
 | `propose_chapter_outlines` | `items` 中每项包含建议章序 `position`、`title`、`outline`，可选 `volume_position` 为用户明确指定的所属卷序。 |
 
-`ProposalContext` 由应用层在每次运行时传入，包含小说、只读查询所需的仓储、以及本轮引用文本。工具按该小说范围查询正式 ID，卡名出现多条匹配时返回失败，请用户确认。续聊的通用 `attachments` 可为提问或写作提供参考。候选设定卡通过 `target_name` 关联已有资料，用户也可在画布保存时选择要更新的资料。
+`AgentRuntimeContext` 由应用层在每次运行时传入，包含小说 ID、小说和 Skill 仓储、会话允许读取的 Skill ID 集合，以及本轮引用文本。工具按该小说范围查询正式 ID，卡名出现多条匹配时返回失败，请用户确认。续聊的通用 `attachments` 可为提问或写作提供参考。候选设定卡通过 `target_name` 关联已有资料，用户也可在画布保存时选择要更新的资料。
 
 章纲工具只为新章解析 `volume_position`。没指定归属卷时省略，只引用某卷同样留空。已有章节保留归卷。如果新章指定的卷尚未创建，该批候选会提示失败。
 
 每个工具的 docstring 说明什么时候提交候选。参数结构包含 `Field(description=...)`，例如卷序、章序和设定卡原名的填写方法。用户只讨论或点评资料时，Agent 可以直接回复。
 
 每个工具收齐参数后校验并通过 `runtime.stream_writer` 提交完整候选，再向模型返回简短回执。保存由用户确认后调用资料 API。前端事件格式见 [聊天流与画布候选](../../api/novels/README.md#聊天流与画布候选)。
+
+## 工具目录与 Skill 加载
+
+`registry.py` 维护可供用户选择的业务工具目录。新增业务工具后，把实例登记到其中，`GET /settings/tools` 与新会话的工具选择都会自动识别。工具名称是持久化标识，已创建会话按保存的名称解析。工具顺序使用注册表顺序。
+
+`skills.py` 提供 `load_skill`。选中至少一个 Skill 才自动把这个工具绑定到 Agent。模型入参只有整数 `skill_id`，通过系统提示词中的目录选择。工具先检查 ID 是否在当前会话的 allowed_skill_ids 内，再读取对应数据库行，确认仍启用后返回完整 Markdown 正文。返回值由 LangChain 作为 ToolMessage 交给模型，参与正常的 ReAct 循环和检查点保存。Skill 加载没有画布候选事件。
 
 ## 参数、候选和回执
 

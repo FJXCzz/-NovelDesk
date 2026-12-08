@@ -2,8 +2,27 @@
 
 from typing import Any, Literal, NotRequired, TypedDict
 
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt, field_validator
+
 from ..context.attachments import AttachmentReference
 from ..core.tools.proposals import ProposalKind
+from ..core.tools.registry import list_tools
+
+
+class AgentConfig(BaseModel):
+    """会话创建时确定的业务工具和 Skill 选择。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tool_names: list[str] = Field(
+        default_factory=lambda: [tool.name for tool in list_tools()]
+    )
+    skill_ids: list[PositiveInt] = Field(default_factory=list)
+
+    @field_validator("tool_names", "skill_ids")
+    @classmethod
+    def unique_entries(cls, values: list) -> list:
+        return list(dict.fromkeys(values))
 
 
 class ConversationEvent(TypedDict):

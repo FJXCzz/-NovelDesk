@@ -68,6 +68,24 @@ class PromptSettings:
             raise SettingsItemNotFoundError(f"预设「{preset_id}」的提示词尚未初始化。")
         return row.content
 
+    async def build_system_prompt(
+        self, preset_id: str, skills: list[tuple[int, str, str]]
+    ) -> str:
+        """首轮将选中 Skill 的目录附到默认提示词，不加载正文。"""
+        prompt = await self.default_content(preset_id)
+        if not skills:
+            return prompt
+        lines = [
+            "## 可按需加载的 Skills",
+            "以下是本会话可用的 Skills。任务相关时先调用 load_skill，传入列出的 ID 读取完整指南。",
+            "",
+            *(
+                f"- ID {skill_id} | {name}: {description}"
+                for skill_id, name, description in skills
+            ),
+        ]
+        return prompt + "\n\n" + "\n".join(lines)
+
     async def save_version(
         self, preset_id: str, version_id: str, version: PromptVersion
     ) -> PromptCatalog:

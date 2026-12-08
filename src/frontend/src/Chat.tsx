@@ -4,11 +4,13 @@ import {
   ArrowUp, BookOpen, LoaderCircle, MessageCircle, PanelLeft, Paperclip, Plus, Trash2, X,
 } from 'lucide-react'
 import Markdown from 'react-markdown'
+import { AgentCapabilities, SavedCapabilities } from './AgentCapabilities'
 import { api, errorText, novelPath } from './api'
 import { streamChat, type ProposalEvent } from './stream'
 import {
   kinds, kindKeys, presets, type Attachment, type Card, type Chapter, type Conversation,
   type Kind, type Message, type Novel, type Preset, type ProfileCatalog, type Volume,
+  type AgentConfig, type SkillSummary, type ToolSummary,
 } from './types'
 import { Feedback, IconButton } from './ui'
 import './chat.css'
@@ -48,6 +50,7 @@ export function Chat({
   const [preset, setPreset] = useState<Preset>('brainstorm')
   const [chapter, setChapter] = useState('')
   const [cardIds, setCardIds] = useState<number[]>([])
+  const [capabilities, setCapabilities] = useState<AgentConfig | null>(null)
   const [budget, setBudget] = useState(100000)
   const [recent, setRecent] = useState(10000)
   const [selections, setSelections] = useState<Record<string, ModelSelection>>({})
@@ -82,6 +85,8 @@ export function Chat({
   const profiles = useQuery({
     queryKey: ['profiles'], queryFn: () => api<ProfileCatalog>('/settings/model-profiles'),
   })
+  const tools = useQuery({ queryKey: ['tools'], queryFn: () => api<ToolSummary[]>('/settings/tools'), enabled: !selected })
+  const skills = useQuery({ queryKey: ['skills'], queryFn: () => api<SkillSummary[]>('/settings/skills') })
   const cards = useQuery({
     queryKey: [...novelsKey, 'cards'], queryFn: () => api<Card[]>(root + '/setting-cards'),
     enabled: !selected && preset !== 'brainstorm',
@@ -98,7 +103,15 @@ export function Chat({
   const changedModel = selection.profile !== undefined && selection.profile !== row?.model_profile_id
   const effort = selection.effort !== undefined ? selection.effort : changedModel ? null : row?.reasoning_effort
   const messages = reply?.messages ?? history.data ?? EMPTY_MESSAGES
-  const canSubmit = !locked && (!selected || !!reply || history.isSuccess) && !!text.trim()
+  const availableTools = tools.data ?? []
+  const enabledSkills = skills.data?.filter((item) => item.enabled) ?? []
+  const chosenCapabilities: AgentConfig = {
+    tool_names: (capabilities?.tool_names ?? availableTools.map((item) => item.name))
+      .filter((name) => availableTools.some((item) => item.name === name)),
+    skill_ids: (capabilities?.skill_ids ?? []).filter((id) => enabledSkills.some((item) => item.id === id)),
+  }
+  const catalogReady = tools.isSuccess && skills.isSuccess
+  const canSubmit = !locked && (selected ? (!!reply || history.isSuccess) : catalogReady) && !!text.trim()
 
   useEffect(() => {
     mounted.current = true
@@ -171,6 +184,7 @@ export function Chat({
       ...(selection.effort !== undefined ? { reasoning_effort: selection.effort } : {}),
       ...(selected ? { attachments: sentAttachments } : {
         preset_id: preset,
+        agent_config: chosenCapabilities,
         target_chapter_id: preset === 'prose' ? Number(chapter) : null,
         setting_card_ids: preset === 'brainstorm' ? [] : cardIds,
         max_chars: budget,
@@ -198,6 +212,7 @@ export function Chat({
           // 有了正式会话 ID 后，后续片段只更新该线程，可同时开始另一会话。
           controllers.current.delete(key)
           controllers.current.set(realId, controller)
+          setCapabilities(null)
           setReplies((old) => {
             const next = { ...old, [realId]: old[key] }
             delete next[key]
@@ -335,6 +350,9 @@ export function Chat({
             {Object.entries(presets).map(([id, label]) => <button type="button" key={id}
               aria-pressed={preset === id} onClick={() => setPreset(id as Preset)}>{label}</button>)}
           </div>
+          <AgentCapabilities tools={availableTools} skills={skills.data ?? []} value={chosenCapabilities}
+            onChange={setCapabilities} busy={locked} loading={tools.isLoading || skills.isLoading}
+            error={tools.error || skills.error} />
           {preset === 'prose' && <label className="target-chapter">目标章
             <select aria-label="目标章" required value={chapter} onChange={(event) => setChapter(event.target.value)}>
               <option value="">选择目标章节</option>
@@ -366,6 +384,7 @@ export function Chat({
             </div>
           </details>}
         </div>}
+        {selected && row?.agent_config && <SavedCapabilities value={row.agent_config} skills={skills.data ?? []} />}
         {!!attachments.length && <div className="chips composer-attachments">{attachments.map((item, index) =>
           <button className="chat-chip" type="button" key={index} aria-label={'移除引用 ' + (item.label ?? kinds[item.kind])}
             onClick={() => setAttachments(attachments.filter((_, i) => i !== index))}>

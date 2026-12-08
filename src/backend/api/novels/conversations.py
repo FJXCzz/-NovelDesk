@@ -11,7 +11,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.types import Receive, Scope, Send
 
-from ...application.conversation_types import ChatEvent, ChatMessage
+from ...application.conversation_types import AgentConfig, ChatEvent, ChatMessage
 from ...application.novel import (
     ConversationBusyError,
     ConversationNotFoundError,
@@ -47,6 +47,10 @@ class StartConversationRequest(BaseModel):
 
     text: str
     preset_id: str
+    agent_config: AgentConfig = Field(
+        default_factory=AgentConfig,
+        description="首轮选择的业务工具名称与 Skill ID，保存后供续聊使用。",
+    )
     model_profile_id: ProfileId | None = None
     reasoning_effort: Effort | None = None
     target_chapter_id: int | None = None
@@ -91,6 +95,7 @@ class ConversationSummary(BaseModel):
     updated_at: str
     model_profile_id: int | None = None
     reasoning_effort: str | None = None
+    agent_config: AgentConfig
 
 
 @router.get(
@@ -124,11 +129,11 @@ async def list_conversations(
     "",
     response_class=StreamingResponse,
     summary="创建会话并发送首条消息",
-    description="按所选预设准备小说资料与提示词，登记会话后用 SSE 返回首轮回复。",
+    description="按所选预设准备小说资料、提示词与工具和 Skills，登记会话后用 SSE 返回首轮回复。",
     response_description="首轮回复的 SSE 事件流。",
     responses={
         200: {"content": _SSE_CONTENT},
-        400: {"description": "消息、预设、模型配置或首轮资料无法使用。"},
+        400: {"description": "消息、预设、模型配置、工具、Skills 或首轮资料无法使用。"},
         404: {"description": "找不到小说。"},
         409: {"description": "小说或会话正在处理。"},
     },
@@ -140,6 +145,7 @@ async def start_conversation(
     events = application.start_conversation(
         body.text,
         preset_id=body.preset_id,
+        agent_config=body.agent_config,
         model_profile_id=body.model_profile_id,
         reasoning_effort=body.reasoning_effort,
         target_chapter_id=body.target_chapter_id,
