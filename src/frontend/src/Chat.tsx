@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowUp, BookOpen, LoaderCircle, MessageCircle, PanelLeft, Paperclip, Plus, Trash2, X,
 } from 'lucide-react'
-import Markdown from 'react-markdown'
+import { MarkdownContent } from './MarkdownContent'
 import { AgentCapabilities, SavedCapabilities } from './AgentCapabilities'
 import { api, errorText, novelPath } from './api'
 import { streamChat, type ProposalEvent } from './stream'
@@ -362,8 +362,8 @@ export function Chat({
         {messages.map((item, index) => <article key={index} className={'message ' + item.role}>
           <div className="message-label">{item.role === 'user' ? '你' : '写作助手'}</div>
           {item.role === 'assistant'
-            ? (item.text ? <Markdown>{item.text}</Markdown> : locked && <span className="thinking"><LoaderCircle className="spin" size={15} />正在生成</span>)
-            : <div className="user-text">{item.text}</div>}
+            ? (item.text ? <MarkdownContent text={item.text} /> : locked && <span className="thinking"><LoaderCircle className="spin" size={15} />正在生成</span>)
+            : <MarkdownContent text={item.text} />}
           {!!item.attachments?.length && <div className="chips">{item.attachments.map((attachment, i) =>
             <button type="button" key={i} className="chat-chip" onClick={() => openAttachment(attachment)}>
               <Paperclip size={12} />{attachment.label ?? kinds[attachment.kind]}

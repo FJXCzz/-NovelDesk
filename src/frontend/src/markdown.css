@@ -1,0 +1,33 @@
+/* 会话、小说资料和画布预览共用排版，继承各自容器的字体和字号。 */
+.markdown-content { min-width: 0; max-width: 100%; line-height: 1.75; overflow-wrap: anywhere; }
+.markdown-content > :first-child { margin-top: 0; }
+.markdown-content > :last-child { margin-bottom: 0; }
+.markdown-content :is(h1, h2, h3, h4, h5, h6) { margin: .9em 0 .42em; line-height: 1.45; font-weight: 700; }
+.markdown-content h1 { font-size: 1.42em; }
+.markdown-content h2 { font-size: 1.25em; }
+.markdown-content h3 { font-size: 1.12em; }
+.markdown-content :is(h4, h5, h6) { font-size: 1em; }
+.markdown-content p { margin: 0 0 .6em; line-height: inherit; }
+.markdown-content :is(ul, ol) { margin: .45em 0 .8em; padding-inline-start: 1.65em; }
+.markdown-content li > :is(ul, ol) { margin: .2em 0; }
+.markdown-content li + li { margin-top: .22em; }
+.markdown-content blockquote { margin: .65em 0; padding: .15em .75em; border-inline-start: 3px solid var(--line); color: var(--muted); }
+.markdown-content blockquote > :last-child, .markdown-content li > :last-child { margin-bottom: 0; }
+.markdown-content hr { margin: .95em 0; border: 0; border-top: 1px solid var(--line); }
+.markdown-content a { text-decoration: underline; text-underline-offset: .15em; }
+.markdown-content img { max-width: 100%; height: auto; }
+.markdown-content code { font: .88em/1.6 Consolas, monospace; background: var(--soft); border-radius: 4px; padding: .12em .3em; }
+.markdown-content pre { max-width: 100%; overflow-x: auto; white-space: pre; margin: .75em 0; padding: .7em .85em; border-radius: 7px; background: var(--soft); }
+.markdown-content pre code { padding: 0; background: transparent; overflow-wrap: normal; }
+.markdown-content .contains-task-list { list-style: none; padding-inline-start: 1.2em; }
+.markdown-content .task-list-item input { margin-inline-end: .35em; }
+.markdown-content .footnotes { color: var(--muted); font-size: .9em; border-top: 1px solid var(--line); margin-top: 1em; }
+.markdown-content .footnotes h2.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.markdown-table-scroll { max-width: 100%; overflow-x: auto; margin: .8em 0; border: 1px solid var(--line); border-radius: 7px; scrollbar-width: thin; }
+.markdown-content table { min-width: 100%; width: max-content; border-collapse: collapse; font-size: .94em; }
+.markdown-content :is(th, td) { min-width: 4.5em; max-width: 24em; padding: .45em .65em; text-align: start; vertical-align: top; border-inline-end: 1px solid var(--line); border-block-end: 1px solid var(--line); }
+.markdown-content th { background: var(--mint); color: var(--pine); font-weight: 650; }
+.markdown-content tr > :last-child { border-inline-end: 0; }
+.markdown-content tbody tr:last-child > td { border-block-end: 0; }
+.markdown-content tbody tr:nth-child(even) { background: color-mix(in srgb, var(--soft) 60%, transparent); }

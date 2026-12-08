@@ -120,13 +120,6 @@
   background: color-mix(in srgb, var(--pine) 8%, var(--surface));
 }
 .message-label { margin-bottom: 3px; color: var(--pine); font-size: 11px; font-weight: 650; }
-.message p { margin: 0 0 7px; }
-.message p:last-child { margin-bottom: 0; }
-.message pre { overflow-x: auto; padding: 9px; border-radius: 6px; background: var(--soft); }
-.message :is(ul, ol) { padding-inline-start: 21px; }
-.message blockquote { margin: 0; padding-inline-start: 10px; border-inline-start: 2px solid var(--line); color: var(--muted); }
-.message img { max-width: 100%; height: auto; }
-.user-text { white-space: pre-wrap; }
 .thinking { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
 
 .composer {

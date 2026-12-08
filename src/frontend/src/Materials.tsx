@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, FilePlus2, Pencil, Paperclip, RotateCw, Trash2 } from 'lucide-react'
 import { api, novelPath } from './api'
+import { MarkdownContent } from './MarkdownContent'
 import { kindKeys, kinds, type Attachment, type Card, type Chapter, type DraftData, type Kind, type Novel, type Resource, type Volume } from './types'
 import { cardKinds, Feedback, IconButton } from './ui'
 
@@ -53,9 +54,9 @@ function MaterialCard({ novelId, row, edit, attach, remove, focus, active }: {
     {expanded && <div className="card-detail">
       <Feedback error={detail.error || failure} loading={detail.isLoading} />
       {data && <>
-        <div className="document-preview">{(data.overview ?? data.outline ?? data.content ?? data.description) || '暂时没有内容'}</div>
+        <MarkdownContent className="document-preview" text={(data.overview ?? data.outline ?? data.content ?? data.description) || '暂时没有内容'} />
         {data.current_state && Object.entries(data.current_state).map(([key, value]) =>
-          <div className="state-line" key={key}><b>{key}</b><span>{value}</span></div>)}
+          <div className="state-line" key={key}><b>{key}</b><MarkdownContent className="state-value" text={value} /></div>)}
         <div className="inline-actions">
           <button type="button" onClick={() => edit(row, { ...data, position: row.position ?? data.position, title: row.title ?? data.title })}><Pencil size={14} />在画布中编辑</button>
           {attach && <IconButton label="附到聊天" onClick={() => attach({

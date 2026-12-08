@@ -71,6 +71,12 @@ npm.cmd run preview
 
 设定卡、卷纲和章纲可从对应分类发起新建，内容在画布中填写。创建卷或章时，前端提供建议序号。已有正文在对应章节上编辑保存。
 
+## Markdown 显示与编辑
+
+会话中的用户和助手消息、小说资料展开后的概况、设定描述、当前状态、卷纲、章纲和正文，以及画布预览，均通过 `MarkdownContent` 渲染。`react-markdown` 处理常规 Markdown，`remark-gfm` 增加表格、删除线、任务列表、脚注和自动链接，`remark-breaks` 保留文本中的自然换行。宽表格和代码块在自己的区域内横向滚动，避免撑开工作区分栏。外部链接在新标签页打开，原始 HTML 不执行。
+
+打开已有资料或模型生成的候选时，画布默认呈现 Markdown 预览；手工新建空白稿默认打开原文编辑。生成中的候选也可随流更新预览，尚未生成完整的 Markdown 结构可能暂时以普通文本显示。使用画布工具栏的「编辑原文」「预览」切换显示方式。选区 AI 改写和选区引用在原文编辑中进行，预览中的「附到聊天」引用整份稿件。撤销、重做和保存始终操作原始 Markdown 字符串，数据库、SSE 和上下文组装逻辑保持不变。
+
 ## 从写作要求到候选稿
 
 1. 在小说工作区新建会话，选择「新书构思」「大纲与设定」或「正文写作」。写正文时先选目标章，按需手选已有设定卡。大纲会话也可以手选卡片。
@@ -99,6 +105,7 @@ npm.cmd run preview
 | `src/Skills.tsx`、`AgentCapabilities.tsx` | Skill 设置页增删改查、动态工具和 Skill 选择及已保存能力展示。 |
 | `src/Workspace.tsx`、`layout.tsx` | 工作区层级和分栏。隐藏主栏时保留会话流和各视图的状态。 |
 | `src/Materials.tsx` | 分类浏览、按需加载详情和章节滚动。 |
+| `src/MarkdownContent.tsx`、`markdown.css` | 会话、资料和画布共用的 Markdown/GFM 渲染和样式。 |
 | `src/Chat.tsx`、`stream.ts` | 会话历史、发送配置、引用选择、POST SSE 解析与候选状态更新。 |
 | `src/Canvas.tsx`、`canvas-drafts.ts` | 画布候选、编辑、撤销重做、选区改写和按资料类型保存。 |
 | `src/api.ts`、`types.ts` | HTTP 状态处理和 API 数据类型。TanStack Query 管理服务端数据缓存。 |

@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { api, novelPath } from './api'
 import { draftAttachment, draftTitle, groupKey, officialId, saveDraft, updateAfterSave, useDraftEdits } from './canvas-drafts'
+import { MarkdownContent } from './MarkdownContent'
 import { fieldFor, kindKeys, kinds, type Attachment, type Card, type Draft, type DraftData, type Kind, type Novel, type Volume } from './types'
 import { cardKinds, Feedback, IconButton } from './ui'
 import './canvas.css'
@@ -131,6 +132,9 @@ function DraftEditor({ novel, draft, edits, updateDrafts, discard, attach }: {
   const field = fieldFor(draft.kind)
   const text = data[field] ?? ''
   const editing = draft.status === 'ready' || draft.status === 'saved'
+  // 新候选在生成时直接显示预览，手工新建的空稿则直接进入原文编辑。
+  const [mode, setMode] = useState<'preview' | 'edit'>(() =>
+    text.trim() || !editing ? 'preview' : 'edit')
   const saving = edits.saving.has(draft.key)
   const { card: targetCard, volume: targetVolume } = edits.targetChoices(draft.key)
   const [error, setError] = useState<unknown>(null)
@@ -251,6 +255,13 @@ function DraftEditor({ novel, draft, edits, updateDrafts, discard, attach }: {
       <span className={'canvas-state ' + draft.status}>{snapshot.dirty ? '有未保存修改' : stateLabel[draft.status]}</span>
     </div>
     <div className="canvas-toolbar">
+      <div className="segmented canvas-mode" role="group" aria-label="稿件显示方式">
+        <button type="button" aria-pressed={mode === 'preview'} disabled={rewriting || !!rewrite} onClick={() => {
+          closeRewrite()
+          setMode('preview')
+        }}>预览</button>
+        <button type="button" aria-pressed={mode === 'edit'} onClick={() => setMode('edit')}>{editing ? '编辑原文' : '查看原文'}</button>
+      </div>
       <IconButton label="撤销" disabled={!editing || saving || !snapshot.past.length} onClick={() => edits.travel(draft, 'undo')}><Undo2 size={17} /></IconButton>
       <IconButton label="重做" disabled={!editing || saving || !snapshot.future.length} onClick={() => edits.travel(draft, 'redo')}><Redo2 size={17} /></IconButton>
       {attach && <IconButton label="附到聊天" disabled={!editing || saving} onClick={attachDraft}><Paperclip size={16} /></IconButton>}
@@ -289,7 +300,16 @@ function DraftEditor({ novel, draft, edits, updateDrafts, discard, attach }: {
         {overwriteCard && <small className="canvas-wide">保存后会更新「{overwriteCard.name}」。</small>}
       </>}
     </div>}
-    <div className="canvas-body">
+    {mode === 'preview' ? <div className="canvas-body">
+      <div className="canvas-preview" aria-label={fieldLabel[draft.kind] + '预览'}>
+        <MarkdownContent text={text || (draft.status === 'streaming' ? '等待生成内容…' : '暂时没有内容')} />
+        {draft.kind === 'setting_card' && !!Object.keys(data.current_state ?? {}).length && <section className="canvas-state-preview">
+          <h4>当前状态</h4>
+          {Object.entries(data.current_state ?? {}).map(([key, value]) =>
+            <div className="state-line" key={key}><b>{key}</b><MarkdownContent className="state-value" text={value} /></div>)}
+        </section>}
+      </div>
+    </div> : <div className="canvas-body">
       <textarea ref={input} aria-label={fieldLabel[draft.kind]} className="canvas-text"
         placeholder={draft.status === 'streaming' ? '等待生成内容…' : '在这里编辑' + fieldLabel[draft.kind]}
         readOnly={!editing || saving} value={text}
@@ -327,8 +347,8 @@ function DraftEditor({ novel, draft, edits, updateDrafts, discard, attach }: {
         </div>}
         <Feedback error={rewriteError} />
       </div>}
-    </div>
-    {draft.kind === 'setting_card' && editing && <CardState values={data.current_state ?? {}} disabled={saving}
+    </div>}
+    {draft.kind === 'setting_card' && editing && mode === 'edit' && <CardState values={data.current_state ?? {}} disabled={saving}
       change={(current_state) => edits.change(draft, { current_state })} />}
     <div className="canvas-footer">
       <span>{text.length.toLocaleString()} 字符</span>
