@@ -18,11 +18,13 @@ from .api.novels.volumes import router as volumes_router
 from .api.settings import router as settings_router
 from .application.novel import NovelApplication
 from .application.registry import NovelApplicationRegistry
+from .application.settings.app_settings import AppSettingsService
 from .application.settings.model_profiles import ModelProfiles
 from .application.settings.prompts import PromptSettings
 from .storage.database import create_db_engine, create_session_factory, init_db
 from .storage.novel.repository import NovelRepository
 from .storage.settings.repository import (
+    AppSettingsRepository,
     ModelProfileRepository,
     PromptVersionRepository,
     SkillRepository,
@@ -50,6 +52,10 @@ def create_app(data_dir: str | Path = "data") -> FastAPI:
                 await checkpointer.setup()
                 novel_repository = NovelRepository(session_factory)
                 application.state.novel_repository = novel_repository
+                app_settings = AppSettingsService(
+                    AppSettingsRepository(session_factory)
+                )
+                application.state.app_settings = app_settings
                 model_profiles = ModelProfiles(
                     ModelProfileRepository(session_factory), novel_repository
                 )
@@ -70,6 +76,7 @@ def create_app(data_dir: str | Path = "data") -> FastAPI:
                         checkpointer,
                         model_profiles,
                         skill_repository,
+                        app_settings,
                     )
 
                 # 实例与运行标记是进程内共享的。使用一个 worker 才能协调生成与删除。

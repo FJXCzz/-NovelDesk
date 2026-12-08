@@ -1,38 +1,39 @@
-"""从已保存的历史派生本次模型请求的消息。"""
+"""将检查点历史和本轮临时资料组装成模型消息。"""
 
-from langchain_core.messages import AnyMessage, HumanMessage, ToolMessage
+from langchain_core.messages import AnyMessage, HumanMessage
 
-from .state import CompressionRecord
+from ....context.attachments import ATTACHMENT_METADATA_KEY
+from ....context.compression import CompressionRecord, build_model_messages
 
-_PRESERVED_PREFIX_MESSAGES = 2
+# 首条是系统提示词，第二条是开聊时选入的小说资料。
+WRITING_PREFIX_MESSAGES = 2
+EMPTY_COMPRESSION: CompressionRecord = {"summary": None, "through_message_id": None}
 
 
-def build_model_messages(
-    messages: list[AnyMessage], compression: CompressionRecord
+def prepare_model_messages(
+    messages: list[AnyMessage], record: CompressionRecord, model_context: str
 ) -> list[AnyMessage]:
-    """保留开头两条和摘要边界之后的原文，用摘要替换中间消息。"""
-    summary = compression["summary"]
-    end_id = compression["through_message_id"]
-    if not summary or end_id is None:
-        return messages
+    """应用历史摘要、清理引用元数据，并附上本轮资料。"""
+    prepared = build_model_messages(
+        messages, record, preserve_prefix=WRITING_PREFIX_MESSAGES
+    )
+    for index, message in enumerate(prepared):
+        if (
+            isinstance(message, HumanMessage)
+            and ATTACHMENT_METADATA_KEY in message.additional_kwargs
+        ):
+            if prepared is messages:
+                prepared = list(messages)
+            extra = dict(message.additional_kwargs)
+            del extra[ATTACHMENT_METADATA_KEY]
+            prepared[index] = message.model_copy(update={"additional_kwargs": extra})
 
-    # 从第三条开始找边界，保护系统提示词和首轮小说资料。
-    for index, message in enumerate(
-        messages[_PRESERVED_PREFIX_MESSAGES:], start=_PRESERVED_PREFIX_MESSAGES
-    ):
-        if message.id == end_id:
-            prefix = messages[:_PRESERVED_PREFIX_MESSAGES]
-            suffix = messages[index + 1 :]
-            # 避免切断工具调用与其结果，遇到这种边界时沿用原始历史。
-            if isinstance(messages[_PRESERVED_PREFIX_MESSAGES], ToolMessage) or (
-                suffix and isinstance(suffix[0], ToolMessage)
-            ):
-                return messages
-            return [
-                *prefix,
-                HumanMessage(content=f"以下是此前的对话摘要：\n{summary}"),
-                *suffix,
-            ]
-
-    # 找不到覆盖边界时保留原文，方便继续使用旧状态或分支。
-    return messages
+    if model_context:
+        for index in range(len(prepared) - 1, -1, -1):
+            message = prepared[index]
+            if isinstance(message, HumanMessage):
+                enriched = message.model_copy(
+                    update={"content": f"{message.text}\n\n{model_context}"}
+                )
+                return [*prepared[:index], enriched, *prepared[index + 1 :]]
+    return prepared

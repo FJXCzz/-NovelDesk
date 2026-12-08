@@ -4,6 +4,7 @@
 
 | 表 | 主键 | 内容 |
 | --- | --- | --- |
+| `app_settings` | 固定整数 `id=1` | 全局的压缩触发阈值和最近保留轮数。首次保存时插入，后续覆盖该行。 |
 | `model_profiles` | 自增整数 `id` | 显示名称、模型参数 JSON（包含已保存的明文 `api_key`）、支持的思考程度、默认思考程度和是否全局默认。 |
 | `prompt_versions` | `preset_id` 和 `version_id` | 提示词名称、正文和是否为该预设的默认版本。 |
 | `skills` | 自增整数 `id` | 唯一名称 `name`、简介 `description`、Markdown 正文 `content`、创建与更新时间。 |

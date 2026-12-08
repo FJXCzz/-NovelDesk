@@ -18,7 +18,7 @@
 
 `conversation_types.py` 的 `AgentConfig` 保存两个列表。两个列表默认均为空。前端新会话默认勾选全部业务工具、Skills 默认不勾选；首次发送将实际选中的列表交给后端。
 
-1. `start_conversation()` 使用 `list_skills(skill_ids)` 查询所选 Skill 摘要并校验 ID 都存在，取出 ID、名称和简介，再调用 `PromptSettings.build_system_prompt()` 生成首轮系统消息。
+1. `start_conversation()` 使用 `list_skills(skill_ids)` 查询所选 Skill 摘要并校验 ID 都存在，取出 ID、名称和简介，读取默认提示词正文，再调用上下文模块的 `build_system_prompt()` 生成首轮系统消息。
 2. `_create_agent()` 通过工具注册表按名称取出工具，选择了任一 Skill 时自动添加 `load_skill`。
 3. 创建会话时把 `agent_config` 和 `model_config` 写入会话目录。首轮三条消息和后续图状态随检查点保存。
 4. `send_message()` 使用原会话的能力选择重建 Agent。保存的系统消息仍从原线程恢复，Skill 目录因此保持首轮的内容和顺序。

@@ -4,6 +4,7 @@ import { Check, FileText, Plus, RotateCw, Settings2, Trash2 } from 'lucide-react
 import { api } from './api'
 import { presets, type Preset, type Profile, type ProfileCatalog, type ProfileInput, type PromptCatalog, type PromptVersion } from './types'
 import { Feedback, IconButton } from './ui'
+import { AppSettings } from './AppSettings'
 import { Skills } from './Skills'
 
 const profileEndpoint = '/settings/model-profiles'
@@ -28,7 +29,7 @@ type SettingsAction = () => Promise<string>
 const runAction = (action: SettingsAction) => action()
 
 export function Settings() {
-  const [page, setPage] = useState<'models' | 'prompts' | 'skills'>('models')
+  const [page, setPage] = useState<'models' | 'prompts' | 'skills' | 'compression'>('models')
   return <main className="settings page-scroll">
     <div className="settings-inner">
       <div className="section-kicker"><Settings2 size={16} />工作区</div>
@@ -37,8 +38,12 @@ export function Settings() {
         <button aria-pressed={page === 'models'} onClick={() => setPage('models')}>模型配置</button>
         <button aria-pressed={page === 'prompts'} onClick={() => setPage('prompts')}>写作提示词</button>
         <button aria-pressed={page === 'skills'} onClick={() => setPage('skills')}>Skills</button>
+        <button aria-pressed={page === 'compression'} onClick={() => setPage('compression')}>上下文压缩</button>
       </nav>
-      {page === 'models' ? <Models /> : page === 'prompts' ? <Prompts /> : <Skills />}
+      {page === 'models' && <Models />}
+      {page === 'prompts' && <Prompts />}
+      {page === 'skills' && <Skills />}
+      {page === 'compression' && <AppSettings />}
     </div>
   </main>
 }

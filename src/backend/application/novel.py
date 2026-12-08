@@ -30,6 +30,7 @@ from .conversation_types import AgentConfig, ChatEvent, ChatMessage
 from .presets import PRESETS, WritingPreset
 from .reply_stream import stream_reply
 from .rewrites import SelectionRewriteResult, rewrite_selection
+from .settings.app_settings import AppSettingsService
 from .settings.model_profiles import ModelProfiles
 from .settings.prompts import PromptSettings
 
@@ -57,12 +58,14 @@ class NovelApplication:
         checkpointer: BaseCheckpointSaver,
         model_profiles: ModelProfiles,
         skill_repository: SkillRepository,
+        app_settings: AppSettingsService,
     ) -> None:
         self._novel_id = novel_id
         self._repository = repository
         self._prompts = prompts
         self._model_profiles = model_profiles
         self._skill_repository = skill_repository
+        self._app_settings = app_settings
         self._checkpointer = checkpointer
         self._context_builder = InitialContextBuilder(repository)
         self._attachment_builder = AttachmentBuilder(repository)
@@ -130,7 +133,7 @@ class NovelApplication:
                 llm_config, selection = await self._conversation_model(
                     model_profile_id=model_profile_id, reasoning_effort=reasoning_effort
                 )
-                agent = self._create_agent(llm_config, agent_config)
+                agent = await self._create_agent(llm_config, agent_config)
                 conversation = await self._repository.create_conversation(
                     self._novel_id,
                     preset=preset_id,
@@ -192,7 +195,7 @@ class NovelApplication:
                     reasoning_effort=reasoning_effort,
                     effort_given=effort_given,
                 )
-                agent = self._create_agent(llm_config, capabilities)
+                agent = await self._create_agent(llm_config, capabilities)
 
                 # 同一线程恢复历史。若首轮只登记了目录，拒绝在空状态上续聊。
                 snapshot = await agent.aget_state(
@@ -330,9 +333,9 @@ class NovelApplication:
         if await self._repository.get_novel(self._novel_id) is None:
             raise NovelNotFoundError(f"找不到小说 {self._novel_id}。")
 
-        _, profile = await self._model_profiles.get_profile()
+        config = await self._model_profiles.load_default_llm_config()
         return await rewrite_selection(
-            profile.resolve(None),
+            config,
             instruction=instruction,
             selected_text=selected_text,
             context=context,
@@ -364,15 +367,21 @@ class NovelApplication:
             selection["reasoning_effort"] = effort
         return profile.resolve(effort), selection
 
-    def _create_agent(
+    async def _create_agent(
         self, config: LLMConfig, capabilities: AgentConfig
     ) -> CompiledStateGraph:
         """按本轮配置组装写作 Agent。"""
         tools = select_tools(
             capabilities.tool_names, with_skills=bool(capabilities.skill_ids)
         )
+        settings = await self._app_settings.get()
         return create_writing_agent(
-            create_model(config), tools=tools, checkpointer=self._checkpointer
+            create_model(config),
+            tools=tools,
+            checkpointer=self._checkpointer,
+            compression_trigger_tokens=settings.compression_trigger_tokens,
+            compression_keep_recent_turns=settings.compression_keep_recent_turns,
+            load_summary_config=self._model_profiles.load_default_llm_config,
         )
 
     async def _build_first_context(

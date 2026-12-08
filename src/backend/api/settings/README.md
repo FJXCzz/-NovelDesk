@@ -2,6 +2,13 @@
 
 全局设置路由位于 `/settings`。模型配置接口见 [模型配置](../README.md#全局模型配置)。
 
+## 全局应用设置
+
+- `GET /settings/app` 读取压缩设置，未保存时返回默认值。
+- `PUT /settings/app` 写入 `compression_trigger_tokens`（正整数）和 `compression_keep_recent_turns`（非负整数）。
+
+默认值分别为 32,000 token 和 4 轮。保存后的设置从下次发送开始影响模型请求。
+
 ## 提示词版本
 
 `preset_id` 为 `brainstorm`、`outline` 或 `prose`。版本 ID 在单个预设内唯一，例如 `v0`。

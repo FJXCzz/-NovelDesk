@@ -178,6 +178,11 @@ class ModelProfiles:
             **_public_profile_fields(row), api_key=row.config.get("api_key")
         )
 
+    async def load_default_llm_config(self) -> LLMConfig:
+        """读取当前全局默认项并解析它的运行配置。"""
+        _, profile = await self.get_profile()
+        return profile.resolve(None)
+
     @asynccontextmanager
     async def changing_selection(self) -> AsyncIterator[None]:
         """在检查配置和保存会话引用之间，防止配置被删除。"""

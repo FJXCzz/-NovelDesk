@@ -1,11 +1,22 @@
-"""模型配置、提示词版本和 Skills 的数据库表。"""
+"""全局应用设置、模型配置、提示词版本和 Skills 的数据库表。"""
 
 from typing import ClassVar
 
-from sqlalchemy import JSON, Boolean, Index, Integer, Text, text
+from sqlalchemy import JSON, Boolean, CheckConstraint, Index, Integer, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..base import Base, TimestampMixin
+
+
+class AppSettingsRow(Base):
+    """主键固定为 1 的全局应用设置。"""
+
+    __tablename__ = "app_settings"
+    __table_args__ = (CheckConstraint("id = 1", name="app_settings_singleton"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    compression_trigger_tokens: Mapped[int]
+    compression_keep_recent_turns: Mapped[int]
 
 
 class SkillRow(TimestampMixin, Base):
