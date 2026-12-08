@@ -17,6 +17,7 @@ from ..context.initial import (
     DEFAULT_RECENT_PROSE_CHARS,
     InitialContextBuilder,
 )
+from ..context.system_prompt import build_system_prompt
 from ..core.llm.config import LLMConfig
 from ..core.llm.factory import create_model
 from ..core.runners.react_loop.factory import create_writing_agent
@@ -107,8 +108,9 @@ class NovelApplication:
                 self._skill_repository,
                 frozenset(agent_config.skill_ids),
             )
-            prompt = await self._prompts.build_system_prompt(
-                preset_id,
+            base_prompt = await self._prompts.default_content(preset_id)
+            prompt = build_system_prompt(
+                base_prompt,
                 [(skill.id, skill.name, skill.description) for skill in skills],
             )
             context = await self._build_first_context(
