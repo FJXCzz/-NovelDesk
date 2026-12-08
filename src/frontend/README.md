@@ -21,7 +21,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-打开 <http://localhost:5173>。在网页的「设置 → 模型配置」中添加模型，填显示名称、供应商、模型名和 API Key，使用自定义或兼容接口时填写 API 地址。设为全局默认后，可以开始聊天和使用选区改写。
+打开 <http://localhost:5173>。在网页的「设置 → 模型配置」中添加模型，填写显示名称、模型名和 API Key，调用国内 OpenAI 兼容接口时填写实际服务商的 API 地址。高级设置中的模型适配器默认为 `openai`，表示使用 LangChain 的 OpenAI 接口适配，并不表示模型由 OpenAI 提供。设为全局默认后，可以开始聊天和使用选区改写。
 
 API Key 以明文保存在本机 `data/noveldesk.sqlite` 的模型配置中。再次编辑时留空表示保留原 Key，填写新 Key 表示替换，也可以勾选「清除已保存的 Key」。清除后需要重新填写 Key 才能调用该模型。根目录下的 `data/` 已被 Git 忽略。
 
@@ -34,6 +34,21 @@ npm.cmd run preview
 ```
 
 构建输出位于 `dist/`。部署时同源提供这些静态文件与 `/api` 反向代理，并确保代理及时转发 SSE 分片。依赖范围记录在 `package.json`，解析后的版本记录在 `package-lock.json`。
+
+## 模型思考强度预设
+
+模型配置表单提供国内常见模型的思考强度快捷预设。选择后填充「支持的思考程度」及「默认思考程度」，仍可手动修改；选择「自定义」保留当前内容，选择「不设置推理强度」清空两个字段。可选强度支持用英文逗号、中文逗号或空白分隔，保存时自动去重。`none` 作为实际参数传给支持关闭推理的模型，而留空表示不传 `reasoning_effort`。
+
+| 预设（对应 API 平台） | 可选强度 | 默认填充 |
+| --- | --- | --- |
+| DeepSeek V4 Flash / Pro（官方 API） | `none, low, high, max` | `high` |
+| Qwen4-Max（阿里云百炼） | `none, low, high, xhigh` | `high` |
+| GLM-5.3（阿里云百炼） | `low, high, max` | `max` |
+| GLM-5.2（阿里云百炼） | `none, minimal, low, medium, high, xhigh, max` | `high` |
+| Kimi K3.1 Pro（阿里云百炼部署版） | `low, medium, high, max` | `max` |
+| MiniMax M4 / M3.1 Flash（阿里云百炼） | `low, medium, high, xhigh, max` | `max` |
+
+预设仅用于前端表单填充，不修改模型名、API 地址、密钥或其他生成参数。保存时仍通过原设置接口提交实际强度列表和默认强度，后端及数据库没有额外的预设字段。不同平台的同名模型可能支持不同参数，请查阅实际服务商文档：[DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion/)、[阿里云百炼 Chat Completions](https://help.aliyun.com/zh/model-studio/qwen-api-via-openai-chat-completions/)、[阿里云百炼 GLM](https://help.aliyun.com/zh/model-studio/glm)。
 
 ## 自定义 Skills
 
@@ -80,6 +95,7 @@ npm.cmd run preview
 | 文件 | 职责 |
 | --- | --- |
 | `src/App.tsx`、`Library.tsx`、`Settings.tsx` | 网页入口、小说库、全局模型配置、提示词版本和 Skills 设置入口。 |
+| `src/reasoning-presets.ts` | 模型思考强度快捷预设和手动强度文本的解析。 |
 | `src/Skills.tsx`、`AgentCapabilities.tsx` | Skill 设置页增删改查、动态工具和 Skill 选择及已保存能力展示。 |
 | `src/Workspace.tsx`、`layout.tsx` | 工作区层级和分栏。隐藏主栏时保留会话流和各视图的状态。 |
 | `src/Materials.tsx` | 分类浏览、按需加载详情和章节滚动。 |

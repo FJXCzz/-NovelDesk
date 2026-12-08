@@ -6,6 +6,7 @@ import { presets, type Preset, type Profile, type ProfileCatalog, type ProfileIn
 import { Feedback, IconButton } from './ui'
 import { AppSettings } from './AppSettings'
 import { Skills } from './Skills'
+import { parseReasoningEfforts, reasoningPresets } from './reasoning-presets'
 
 const profileEndpoint = '/settings/model-profiles'
 const profilesKey = ['profiles'] as const
@@ -139,15 +140,29 @@ function ProfileForm({ profile, busy, isNew, isDefault, save, chooseDefault, rem
   const [extras, setExtras] = useState(() => JSON.stringify(profile.config.extra_options ?? {}, null, 2))
   const [efforts, setEfforts] = useState(profile.supported_reasoning_efforts.join(', '))
   const [defaultEffort, setDefaultEffort] = useState(profile.default_reasoning_effort ?? '')
+  const [reasoningPreset, setReasoningPreset] = useState(() => reasoningPresets.find((preset) =>
+    preset.efforts.join(', ') === profile.supported_reasoning_efforts.join(', ')
+    && preset.defaultEffort === (profile.default_reasoning_effort ?? '')
+  )?.id ?? '')
   const [error, setError] = useState<unknown>(null)
-  const choices = Array.from(new Set(efforts.split(/[,，\s]+/).filter(Boolean)))
+  const choices = parseReasoningEfforts(efforts)
+
+  function applyReasoningPreset(id: string) {
+    setReasoningPreset(id)
+    const preset = reasoningPresets.find((item) => item.id === id)
+    // 选择自定义时保留当前值；其他预设只替换思考强度选项和默认强度。
+    if (preset) {
+      setEfforts(preset.efforts.join(', '))
+      setDefaultEffort(preset.defaultEffort)
+    }
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
     setError(null)
     try {
-      if (!name.trim() || !model.trim() || !provider.trim()) throw new Error('请填写配置名、模型和供应商。')
+      if (!name.trim() || !model.trim() || !provider.trim()) throw new Error('请填写配置名、模型和模型适配器。')
       let parsed: unknown
       try {
         parsed = JSON.parse(extras.trim() || '{}')
@@ -181,7 +196,6 @@ function ProfileForm({ profile, busy, isNew, isDefault, save, chooseDefault, rem
       <div className="form-fields">
         <label>配置名称<input required value={name} onChange={(event) => setName(event.target.value)} placeholder="例如 写作模型" /></label>
         <label>模型名<input required value={model} onChange={(event) => setModel(event.target.value)} placeholder="供应商提供的模型标识" /></label>
-        <label>供应商<input required value={provider} onChange={(event) => setProvider(event.target.value)} placeholder="openai" /></label>
         <label>API 地址<input type="url" value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="使用供应商默认地址" /></label>
         <label>API Key<input type="password" autoComplete="new-password" spellCheck={false} value={apiKey}
           disabled={clearApiKey} onChange={(event) => setApiKey(event.target.value)}
@@ -194,17 +208,32 @@ function ProfileForm({ profile, busy, isNew, isDefault, save, chooseDefault, rem
         }} />清除已保存的 Key</label>
       </p>}
       <p className="form-hint">Key 以明文保存在本机数据库，保存后只显示配置状态。</p>
+      <label>思考强度预设<select value={reasoningPreset} onChange={(event) => applyReasoningPreset(event.target.value)}>
+        <option value="">自定义（手动填写）</option>
+        {reasoningPresets.map((preset) => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
+      </select></label>
+      <div className="form-fields">
+        <label>支持的思考程度<input value={efforts} onChange={(event) => {
+          setEfforts(event.target.value)
+          setReasoningPreset('')
+        }} placeholder="例如 low, high" /></label>
+        <label>默认思考程度<select value={choices.includes(defaultEffort) ? defaultEffort : ''} onChange={(event) => {
+          setDefaultEffort(event.target.value)
+          setReasoningPreset('')
+        }}>
+          <option value="">未指定</option>{choices.map((effort) => <option key={effort}>{effort}</option>)}
+        </select></label>
+      </div>
+      <p className="form-hint">预设仅填充思考强度，模型名和 API 地址不变。请根据实际 API 平台选择，也可用逗号或空格手动填写。留空时不传入思考强度参数。</p>
       <details>
-        <summary>生成与推理参数</summary>
+        <summary>高级设置</summary>
+        <label>模型适配器<input required value={provider} onChange={(event) => setProvider(event.target.value)} placeholder="openai" /></label>
+        <p className="form-hint">当前使用 LangChain 的 OpenAI 适配器。国内 OpenAI 兼容 API 同样填写 openai，并在上方填写对应的 API 地址。</p>
         <div className="form-fields">
           {numberFields.map((item) => <label key={item.key}>{item.label}
             <input type="number" step={item.step} min={'min' in item ? item.min : undefined} value={values[item.key]}
               onChange={(event) => setValues({ ...values, [item.key]: event.target.value })} placeholder="供应商默认" />
           </label>)}
-          <label>支持的思考程度<input value={efforts} onChange={(event) => setEfforts(event.target.value)} placeholder="例如 low, high" /></label>
-          <label>默认思考程度<select value={choices.includes(defaultEffort) ? defaultEffort : ''} onChange={(event) => setDefaultEffort(event.target.value)}>
-            <option value="">未指定</option>{choices.map((effort) => <option key={effort}>{effort}</option>)}
-          </select></label>
         </div>
         <label>额外模型参数<textarea className="code-input" rows={4} spellCheck={false} value={extras} onChange={(event) => setExtras(event.target.value)} /></label>
       </details>
