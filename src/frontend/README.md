@@ -41,7 +41,7 @@ npm.cmd run preview
 
 | 预设（对应 API 平台） | 可选强度 | 默认填充 |
 | --- | --- | --- |
-| DeepSeek V4 Flash / Pro（官方 API） | `none, low, high, max` | `high` |
+| DeepSeek V4.1 Flash / V4 Pro | `none, low, high, max` | `high` |
 | Qwen4-Max（阿里云百炼） | `none, low, high, xhigh` | `high` |
 | GLM-5.3（阿里云百炼） | `low, high, max` | `max` |
 | GLM-5.2（阿里云百炼） | `none, minimal, low, medium, high, xhigh, max` | `high` |

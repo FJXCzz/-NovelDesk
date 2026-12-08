@@ -7,7 +7,7 @@ type ReasoningPreset = {
 }
 
 export const reasoningPresets: ReasoningPreset[] = [
-  { id: 'deepseek-v4', label: 'DeepSeek V4 Flash / Pro（官方 API）', efforts: ['none', 'low', 'high', 'max'], defaultEffort: 'high' },
+  { id: 'deepseek-v4', label: 'DeepSeek V4.1 Flash / V4 Pro', efforts: ['none', 'low', 'high', 'max'], defaultEffort: 'high' },
   { id: 'qwen4-max', label: 'Qwen4-Max（阿里云百炼）', efforts: ['none', 'low', 'high', 'xhigh'], defaultEffort: 'high' },
   { id: 'glm-5.3', label: 'GLM-5.3（阿里云百炼）', efforts: ['low', 'high', 'max'], defaultEffort: 'max' },
   { id: 'glm-5.2', label: 'GLM-5.2（阿里云百炼）', efforts: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'], defaultEffort: 'high' },
