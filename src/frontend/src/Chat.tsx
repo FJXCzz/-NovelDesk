@@ -15,6 +15,23 @@ import {
 import { Feedback, IconButton } from './ui'
 import './chat.css'
 
+type ContextUsage = { estimated_input_tokens: number; compression_trigger_tokens: number }
+
+const usageNumber = new Intl.NumberFormat('zh-CN')
+
+function ContextUsageMeter({ usage }: { usage: ContextUsage }) {
+  const { estimated_input_tokens: used, compression_trigger_tokens: limit } = usage
+  const percent = Math.round(used / limit * 100)
+  const label = `已用 ${usageNumber.format(used)} · 共 ${usageNumber.format(limit)} · ${usageNumber.format(percent)}%`
+  const fill = Math.min(100, used / limit * 100)
+  return <span className="context-usage" tabIndex={0} role="meter" aria-label="上下文用量"
+    aria-valuemin={0} aria-valuenow={Math.min(used, limit)} aria-valuemax={limit} aria-valuetext={label}>
+    <span className="context-usage-ring" aria-hidden="true"
+      style={{ background: `conic-gradient(var(--pine) ${fill}%, var(--line) 0)` }} />
+    <span className="context-usage-tooltip" aria-hidden="true">{label}</span>
+  </span>
+}
+
 type ModelSelection = { profile?: number; effort?: string | null }
 type Reply = { messages: Message[]; running: boolean; error?: string }
 const EMPTY_MESSAGES: Message[] = []
@@ -73,6 +90,7 @@ export function Chat({
   const text = texts[key] ?? ''
   const locked = !!reply?.running
   const novelsKey = ['novel', novel.id] as const
+  const usageKey = ['context-usage', novel.id] as const
   const conversations = useQuery({
     queryKey: [...novelsKey, 'conversations'],
     queryFn: () => api<Conversation[]>(root + '/conversations'),
@@ -80,6 +98,11 @@ export function Chat({
   const history = useQuery({
     queryKey: [...novelsKey, 'history', selected],
     queryFn: () => api<Message[]>(root + '/conversations/' + selected + '/messages'),
+    enabled: selected !== null && !locked,
+  })
+  const contextUsage = useQuery({
+    queryKey: [...usageKey, selected],
+    queryFn: () => api<ContextUsage>(root + '/conversations/' + selected + '/context-usage'),
     enabled: selected !== null && !locked,
   })
   const profiles = useQuery({
@@ -276,7 +299,10 @@ export function Chat({
         if (controllers.current.get(id) === controller) controllers.current.delete(id)
       }
       finish(proposalIds)
-      if (mounted.current) void conversations.refetch()
+      if (mounted.current) {
+        if (accepted) void client.invalidateQueries({ queryKey: [...usageKey, thread], exact: true })
+        void conversations.refetch()
+      }
     }
   }
 
@@ -288,6 +314,7 @@ export function Chat({
       if (latest.current.selected === id) changeConversation(null)
       clearReply(id)
       client.removeQueries({ queryKey: [...novelsKey, 'history', id], exact: true })
+      client.removeQueries({ queryKey: [...usageKey, id], exact: true })
       await conversations.refetch()
     } catch (error) {
       setErrors((old) => ({ ...old, [selectionKey(latest.current.selected)]: error }))
@@ -424,6 +451,7 @@ export function Chat({
               <option value="">{profile.default_reasoning_effort ? '默认 · ' + profile.default_reasoning_effort : '默认思考程度'}</option>
               {profile.supported_reasoning_efforts.map((item) => <option key={item} value={item}>{item}</option>)}
             </select>}
+            {selected && contextUsage.data && <ContextUsageMeter usage={contextUsage.data} />}
             <button className="send" type="submit" disabled={!canSubmit} aria-label={!selected && preset === 'prose' ? '开始写作' : '发送消息'}>
               {locked ? <LoaderCircle className="spin" size={17} /> : <ArrowUp size={19} strokeWidth={2.25} />}
             </button>

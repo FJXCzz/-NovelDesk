@@ -69,6 +69,14 @@ def build_model_messages(
     ]
 
 
+def estimate_input_tokens(
+    model_messages: list[AnyMessage], tools: list[BaseTool | dict[str, Any]]
+) -> int:
+    """统一估算模型消息和工具定义占用的输入 token。"""
+    # 小说历史主要是中文，用比默认英文估算更保守的字符比例。
+    return count_tokens_approximately(model_messages, chars_per_token=2.0, tools=tools)
+
+
 def plan_compression(
     messages: list[AnyMessage],
     model_messages: list[AnyMessage],
@@ -80,11 +88,7 @@ def plan_compression(
     tools: list[BaseTool | dict[str, Any]],
 ) -> CompressionPlan | None:
     """超过阈值时，选取摘要边界之后可以一起压缩的旧轮次。"""
-    # 小说历史主要是中文，用比默认英文估算更保守的字符比例。
-    if (
-        count_tokens_approximately(model_messages, chars_per_token=2.0, tools=tools)
-        <= trigger_tokens
-    ):
+    if estimate_input_tokens(model_messages, tools) <= trigger_tokens:
         return None
 
     covered = _covered_index(messages, record, preserve_prefix)

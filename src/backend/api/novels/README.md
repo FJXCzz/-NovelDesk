@@ -12,6 +12,11 @@
 | `POST /novels/{novel_id}/conversations` | 新建会话并用 SSE 返回首轮回复。 |
 | `POST /novels/{novel_id}/conversations/{conversation_id}/messages` | 用 SSE 返回续聊回复。 |
 | `GET /novels/{novel_id}/conversations/{conversation_id}/messages` | 返回已保存的聊天消息及用户消息的引用标签。 |
+| `GET /novels/{novel_id}/conversations/{conversation_id}/context-usage` | 返回已保存上下文的输入用量估算和当前全局压缩阈值。 |
+
+## 会话上下文用量
+
+`context-usage` 返回 `estimated_input_tokens` 和 `compression_trigger_tokens`。估算使用最新检查点，把已覆盖的旧历史换成摘要，并计入该会话选中的工具定义。请求只读取已保存内容，临时附件及草稿会在发送时进入实际请求。会话还未产生检查点时用量为 0。会话不存在或不属于当前小说时返回 `404`。
 
 ## 聊天模型选择
 

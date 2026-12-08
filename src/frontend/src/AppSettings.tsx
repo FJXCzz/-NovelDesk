@@ -16,7 +16,10 @@ export function AppSettings() {
   const query = useQuery({ queryKey, queryFn: () => api<CompressionSettings>(endpoint) })
   const save = useMutation({
     mutationFn: (settings: CompressionSettings) => api<CompressionSettings>(endpoint, 'PUT', settings),
-    onSuccess: (settings) => { client.setQueryData(queryKey, settings) },
+    onSuccess: (settings) => {
+      client.setQueryData(queryKey, settings)
+      void client.invalidateQueries({ queryKey: ['context-usage'] })
+    },
   })
 
   function submit(event: FormEvent<HTMLFormElement>) {

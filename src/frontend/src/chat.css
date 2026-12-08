@@ -204,6 +204,50 @@
   padding: 3px 6px 6px;
 }
 .composer-bar > select { flex: 1 1 72px; min-width: 0; width: auto; padding: 4px 5px; font-size: 11px; text-overflow: ellipsis; }
+.context-usage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 26px;
+  height: 26px;
+  border-radius: 50%;
+  cursor: help;
+}
+.context-usage:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: 1px;
+}
+.context-usage-ring {
+  position: relative;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+}
+.context-usage-ring::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: inherit;
+  background: var(--surface);
+}
+.context-usage-tooltip {
+  visibility: hidden;
+  position: absolute;
+  z-index: 2;
+  bottom: calc(100% + 6px);
+  right: -4px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.context-usage:hover .context-usage-tooltip,
+.context-usage:focus-visible .context-usage-tooltip { visibility: visible; }
 .composer-bar .send {
   flex: none;
   width: 31px;

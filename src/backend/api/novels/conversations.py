@@ -11,7 +11,12 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.types import Receive, Scope, Send
 
-from ...application.conversation_types import AgentConfig, ChatEvent, ChatMessage
+from ...application.conversation_types import (
+    AgentConfig,
+    ChatEvent,
+    ChatMessage,
+    ContextUsage,
+)
 from ...application.novel import (
     ConversationBusyError,
     ConversationNotFoundError,
@@ -199,6 +204,22 @@ async def get_history(
     """返回聊天区可以展示的历史消息。"""
     try:
         return await application.get_history(conversation_id)
+    except ConversationNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@router.get(
+    "/{conversation_id}/context-usage",
+    summary="读取会话上下文用量",
+    description="估算已保存的模型上下文用量，并返回当前全局压缩阈值。",
+    response_description="估算输入 token 和压缩触发阈值。",
+    responses={404: {"description": "找不到当前小说下的会话。"}},
+)
+async def get_context_usage(
+    conversation_id: str, application: ApplicationDependency
+) -> ContextUsage:
+    try:
+        return await application.get_context_usage(conversation_id)
     except ConversationNotFoundError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
 

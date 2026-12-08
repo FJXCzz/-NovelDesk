@@ -4,7 +4,7 @@ from collections.abc import AsyncGenerator, Generator, Sequence
 from contextlib import aclosing, contextmanager
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
-from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.checkpoint.base import BaseCheckpointSaver, CheckpointTuple
 from langgraph.graph.state import CompiledStateGraph
 
 from ..context.attachments import (
@@ -12,6 +12,7 @@ from ..context.attachments import (
     AttachmentBuilder,
     ChatAttachment,
 )
+from ..context.compression import estimate_input_tokens
 from ..context.initial import (
     DEFAULT_INITIAL_CONTEXT_MAX_CHARS,
     DEFAULT_RECENT_PROSE_CHARS,
@@ -21,12 +22,13 @@ from ..context.system_prompt import build_system_prompt
 from ..core.llm.config import LLMConfig
 from ..core.llm.factory import create_model
 from ..core.runners.react_loop.factory import create_writing_agent
+from ..core.runners.react_loop.messages import EMPTY_COMPRESSION, prepare_model_messages
 from ..core.runtime_context import AgentRuntimeContext
 from ..core.tools.registry import select_tools
 from ..storage.novel.models import Conversation
 from ..storage.novel.repository import NovelRepository
 from ..storage.settings.repository import SkillRepository
-from .conversation_types import AgentConfig, ChatEvent, ChatMessage
+from .conversation_types import AgentConfig, ChatEvent, ChatMessage, ContextUsage
 from .presets import PRESETS, WritingPreset
 from .reply_stream import stream_reply
 from .rewrites import SelectionRewriteResult, rewrite_selection
@@ -296,8 +298,10 @@ class NovelApplication:
             raise NovelNotFoundError(f"找不到小说 {self._novel_id}。")
         return await self._repository.list_conversations(self._novel_id)
 
-    async def get_history(self, conversation_id: str) -> list[ChatMessage]:
-        """读回供聊天区展示的用户与助手消息。"""
+    async def _read_conversation_checkpoint(
+        self, conversation_id: str
+    ) -> tuple[Conversation, CheckpointTuple | None]:
+        """确认归属，并读取会话最新的已保存状态。"""
         conversation = await self._repository.get_conversation(
             self._novel_id, conversation_id
         )
@@ -306,6 +310,33 @@ class NovelApplication:
         saved = await self._checkpointer.aget_tuple(
             {"configurable": {"thread_id": conversation_id}}
         )
+        return conversation, saved
+
+    async def get_context_usage(self, conversation_id: str) -> ContextUsage:
+        """只读估算下一次请求会带入的已保存上下文。"""
+        conversation, saved = await self._read_conversation_checkpoint(conversation_id)
+        settings = await self._app_settings.get()
+        estimated_tokens = 0
+        if saved is not None:
+            state = saved.checkpoint["channel_values"]
+            messages = state.get("messages", [])
+            record = state.get("compression", EMPTY_COMPRESSION)
+            # 草稿和续聊附件只在提交时加入，本次查询使用已保存的消息。
+            prepared = prepare_model_messages(messages, record, "")
+            capabilities = AgentConfig.model_validate(conversation.agent_config)
+            tools = select_tools(
+                capabilities.tool_names, with_skills=bool(capabilities.skill_ids)
+            )
+            estimated_tokens = estimate_input_tokens(prepared, list(tools))
+
+        return {
+            "estimated_input_tokens": estimated_tokens,
+            "compression_trigger_tokens": settings.compression_trigger_tokens,
+        }
+
+    async def get_history(self, conversation_id: str) -> list[ChatMessage]:
+        """读回供聊天区展示的用户与助手消息。"""
+        _, saved = await self._read_conversation_checkpoint(conversation_id)
         if saved is None:
             return []
         messages = saved.checkpoint["channel_values"].get("messages", [])

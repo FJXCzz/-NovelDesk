@@ -42,6 +42,13 @@ class ChatMessage(TypedDict):
     attachments: NotRequired[list[AttachmentReference]]
 
 
+class ContextUsage(TypedDict):
+    """已保存会话的输入用量估算和压缩阈值。"""
+
+    estimated_input_tokens: int
+    compression_trigger_tokens: int
+
+
 class ErrorEvent(TypedDict):
     type: Literal["error"]
     message: str
