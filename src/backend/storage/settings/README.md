@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | `model_profiles` | 自增整数 `id` | 显示名称、模型参数 JSON（包含已保存的明文 `api_key`）、支持的思考程度、默认思考程度和是否全局默认。 |
 | `prompt_versions` | `preset_id` 和 `version_id` | 提示词名称、正文和是否为该预设的默认版本。 |
-| `skills` | 自增整数 `id` | 唯一名称 `name`、简介 `description`、Markdown 正文 `content`、启用状态 `enabled`、创建与更新时间。 |
+| `skills` | 自增整数 `id` | 唯一名称 `name`、简介 `description`、Markdown 正文 `content`、创建与更新时间。 |
 
 SQLite 部分唯一索引保证全局最多一套默认模型、每个预设最多一个默认提示词。会话通过整数 `model_profile_id` 引用模型配置。应用层在删除配置前检查会话引用。
 
@@ -20,8 +20,8 @@ SQLite 部分唯一索引保证全局最多一套默认模型、每个预设最�
 
 ## Skills
 
-`SkillRepository` 提供列表、单项查询、创建、更新和删除。列表只加载 ID、名称、简介、启用状态与时间字段，打开详情或模型调用 `load_skill` 时才读取完整正文。名称由数据库唯一约束保护，ID 自增且删除后不会重新分配旧 ID。新增和编辑各在一次数据库事务中进行。
+`SkillRepository` 提供列表、单项查询、创建、更新和删除。列表只加载 ID、名称、简介与时间字段，打开详情或模型调用 `load_skill` 时才读取完整正文。名称由数据库唯一约束保护，ID 自增且删除后不会重新分配旧 ID。新增和编辑各在一次数据库事务中进行。
 
-`get_enabled_summaries(skill_ids)` 使用一次 SELECT 查询指定 ID 中已启用的 Skill，仅返回 ID、名称和简介，供首次聊天组装系统提示词。会话选择 ID 保存在会话目录的 `agent_config` 中。停用或删除的 Skill 不会出现在新会话的可选列表中；已有会话如果再请求读取该 ID，工具会返回不可用提示。
+`list_skills(skill_ids=None)` 查询 Skill 摘要。省略 ID 列表时返回全部；传入 ID 列表时只查询指定 ID，供首次聊天组装系统提示词；传入空列表时直接返回空结果。会话选择的 Skill ID 保存在会话目录的 `agent_config` 中。删除 Skill 后，新会话的可选目录会去掉该项，已有会话再次加载该 ID 时工具会返回不可用提示。
 
 全局模型的会话引用存放在会话目录的 JSON 字段中。应用层在单 worker 内协调「检查并删除模型配置」与「为会话选择并保存配置 ID」。模型生成开始前会释放这把锁。

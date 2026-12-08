@@ -10,6 +10,6 @@
 .capability-choice small { display: block; color: var(--muted); margin-top: 2px; line-height: 1.4; }
 .capability-hint { font-size: 11px; color: var(--muted); line-height: 1.5; margin: 3px 0; overflow-wrap: anywhere; }
 .saved-capabilities { margin-bottom: 6px; }
-.skill-form > label:not(.capability-choice) { display: grid; gap: 6px; margin-top: 12px; }
+.skill-form > label { display: grid; gap: 6px; margin-top: 12px; }
 .skill-form textarea { width: 100%; resize: vertical; }
-.skill-form > .capability-choice { display: flex; margin-top: 14px; }
+.saved-tool + .saved-tool::before { content: '、'; }

@@ -4,15 +4,30 @@ from collections.abc import Sequence
 
 from langchain_core.tools import BaseTool
 
-from .proposals import PROPOSAL_TOOLS
+from .proposals import (
+    propose_chapter_outlines,
+    propose_overview,
+    propose_prose,
+    propose_setting_cards,
+    propose_volume_outlines,
+)
 from .skills import load_skill
 
-# 新增业务工具时在此注册，设置 API 与新会话使用同一目录。
-_TOOLS = {tool.name: tool for tool in PROPOSAL_TOOLS}
+# 新增业务工具时登记工具实例和显示名称，模型描述来自工具本身。
+_TOOLS = {
+    tool.name: (tool, display_name)
+    for tool, display_name in (
+        (propose_prose, "生成正文"),
+        (propose_overview, "生成故事概况"),
+        (propose_setting_cards, "生成设定卡"),
+        (propose_volume_outlines, "生成卷纲"),
+        (propose_chapter_outlines, "生成章纲"),
+    )
+}
 
 
-def list_tools() -> list[BaseTool]:
-    """返回可供用户勾选的全部工具。"""
+def list_tools() -> list[tuple[BaseTool, str]]:
+    """返回可供用户勾选的工具实例与显示名称。"""
     return list(_TOOLS.values())
 
 
@@ -21,7 +36,7 @@ def select_tools(names: Sequence[str], *, with_skills: bool) -> list[BaseTool]:
     unknown = set(names) - _TOOLS.keys()
     if unknown:
         raise ValueError(f"未知工具：{', '.join(sorted(unknown))}。")
-    tools = [tool for name, tool in _TOOLS.items() if name in names]
+    tools = [tool for name, (tool, _) in _TOOLS.items() if name in names]
     if with_skills:
         tools.append(load_skill)
     return tools

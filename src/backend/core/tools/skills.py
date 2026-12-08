@@ -20,6 +20,6 @@ async def load_skill(
     if skill_id not in context.allowed_skill_ids:
         return "该 Skill 不在当前会话的可用范围内。"
     skill = await context.skill_repository.get(skill_id)
-    if skill is None or not skill.enabled:
-        return "该 Skill 已停用或删除，无法读取。"
+    if skill is None:
+        return "该 Skill 不存在或已删除，无法读取。"
     return skill.content

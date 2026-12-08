@@ -2,18 +2,6 @@ import type { AgentConfig, SkillSummary, ToolSummary } from './types'
 import { Feedback } from './ui'
 import './capabilities.css'
 
-const names: Record<string, string> = {
-  propose_prose: '生成正文',
-  propose_overview: '生成故事概况',
-  propose_setting_cards: '生成设定卡',
-  propose_volume_outlines: '生成卷纲',
-  propose_chapter_outlines: '生成章纲',
-}
-
-export function toolLabel(name: string) {
-  return names[name] ?? name
-}
-
 export function AgentCapabilities({ tools, skills, value, onChange, busy, loading, error }: {
   tools: ToolSummary[]
   skills: SkillSummary[]
@@ -23,7 +11,6 @@ export function AgentCapabilities({ tools, skills, value, onChange, busy, loadin
   loading: boolean
   error: unknown
 }) {
-  const enabled = skills.filter((skill) => skill.enabled)
   return <details className="writing-options capability-options">
     <summary>工具与 Skills · {value.tool_names.length} 项工具 / {value.skill_ids.length} 项 Skill</summary>
     <Feedback loading={loading} error={error} />
@@ -37,15 +24,16 @@ export function AgentCapabilities({ tools, skills, value, onChange, busy, loadin
           onChange({ ...value, tool_names: event.target.checked
             ? [...value.tool_names, tool.name] : value.tool_names.filter((name) => name !== tool.name) })
         }} />
-        <span>{toolLabel(tool.name)}</span>
+        <span>{tool.display_name}</span>
       </label>)}
     </div>
     <div className="capability-group">
       <div className="capability-heading"><strong>Skills</strong>
+        <button type="button" disabled={busy || loading} onClick={() => onChange({ ...value, skill_ids: skills.map((skill) => skill.id) })}>全选</button>
         <button type="button" disabled={busy || loading} onClick={() => onChange({ ...value, skill_ids: [] })}>清空</button>
       </div>
-      {!enabled.length && !loading && <p className="capability-hint">在设置中创建并启用 Skill 后，可在这里选择。</p>}
-      {enabled.map((skill) => <label key={skill.id} className="capability-choice">
+      {!skills.length && !loading && <p className="capability-hint">在设置中创建 Skill 后，可在这里选择。</p>}
+      {skills.map((skill) => <label key={skill.id} className="capability-choice">
         <input type="checkbox" disabled={busy} checked={value.skill_ids.includes(skill.id)} onChange={(event) => {
           onChange({ ...value, skill_ids: event.target.checked
             ? [...value.skill_ids, skill.id] : value.skill_ids.filter((id) => id !== skill.id) })
@@ -58,18 +46,21 @@ export function AgentCapabilities({ tools, skills, value, onChange, busy, loadin
   </details>
 }
 
-export function SavedCapabilities({ value, skills }: { value: AgentConfig; skills: SkillSummary[] }) {
+export function SavedCapabilities({ value, tools, skills }: { value: AgentConfig; tools: ToolSummary[]; skills: SkillSummary[] }) {
   return <details className="writing-options saved-capabilities">
     <summary>本会话工具与 Skills · {value.tool_names.length} / {value.skill_ids.length}</summary>
     <div className="capability-group">
       <div className="capability-heading"><strong>工具</strong></div>
-      <div className="capability-hint">{value.tool_names.map(toolLabel).join('、') || '未选择'}</div>
+      <div className="capability-hint">{value.tool_names.length ? value.tool_names.map((name) => {
+        const tool = tools.find((item) => item.name === name)
+        return <span key={name} className="saved-tool" title={tool?.description}>{tool?.display_name ?? name}</span>
+      }) : '未选择'}</div>
     </div>
     <div className="capability-group">
       <div className="capability-heading"><strong>Skills</strong></div>
       <div className="capability-hint">{value.skill_ids.map((id) => {
         const skill = skills.find((item) => item.id === id)
-        return skill ? skill.name + (skill.enabled ? '' : '（已停用）') : 'Skill #' + id
+        return skill ? skill.name : 'Skill #' + id
       }).join('、') || '未选择'}</div>
     </div>
   </details>

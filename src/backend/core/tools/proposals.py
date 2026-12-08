@@ -231,12 +231,3 @@ def _failed(runtime: ToolRuntime[AgentRuntimeContext], message: str) -> str:
     """结束当前候选预览，并把可纠正的问题回给模型。"""
     runtime.stream_writer({"proposal_tool": runtime.tool_call_id, "message": message})
     return message
-
-
-PROPOSAL_TOOLS = (
-    propose_prose,
-    propose_overview,
-    propose_setting_cards,
-    propose_volume_outlines,
-    propose_chapter_outlines,
-)

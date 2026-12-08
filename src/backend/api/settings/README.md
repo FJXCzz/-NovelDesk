@@ -22,16 +22,16 @@
 
 | 接口 | 用途 |
 | --- | --- |
-| `GET /settings/tools` | 返回可勾选业务工具的数组，每项含 `name`、`description`。 |
-| `GET /settings/skills` | 列出所有 Skill 摘要，含 `id`、`name`、`description`、`enabled`、创建与更新时间。 |
+| `GET /settings/tools` | 返回可勾选业务工具的数组，每项含 `name`、`display_name`（界面显示名称）、`description`（工具文档字符串生成的描述）。 |
+| `GET /settings/skills` | 列出所有 Skill 摘要，含 `id`、`name`、`description`、创建与更新时间。 |
 | `GET /settings/skills/{skill_id}` | 读取详情，额外返回完整 `content`。 |
 | `POST /settings/skills` | 创建 Skill，返回 201 和详情。 |
 | `PUT /settings/skills/{skill_id}` | 修改 Skill，返回详情。 |
 | `DELETE /settings/skills/{skill_id}` | 删除 Skill，返回 204。 |
 
-创建和修改请求使用 `{"name":"章节检查","description":"检查章节的叙事连贯性","content":"# 检查指南\n……","enabled":true}`。前三个字符串必填且不得为空白，enabled 默认 true。ID 由数据库分配，名称唯一，重复时返回 409。查找不存在的 ID 返回 404。停用后新会话不能选中该 Skill，已有会话的加载工具也不能再读取它。
+创建和修改请求使用 `{"name":"章节检查","description":"检查章节的叙事连贯性","content":"# 检查指南\n……"}`。三个字符串必填且不得为空白。ID 由数据库分配，名称唯一，重复时返回 409。查找不存在的 ID 返回 404。删除后该 Skill 从可选目录移除，已有会话再次读取时工具返回不可用提示。
 
-新会话从工具目录勾选名称、从已启用的 Skill 目录勾选 ID。读取工具由后端自动加入。技能详情及完整正文按需查询。
+新会话从工具目录勾选名称、从 Skill 目录勾选 ID。选中任一 Skill 时，读取工具由后端自动加入。技能详情及完整正文按需查询。
 
 ## 读取与写入链路
 

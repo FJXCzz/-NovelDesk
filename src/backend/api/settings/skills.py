@@ -18,7 +18,6 @@ class SkillInput(BaseModel):
     name: NonBlank
     description: NonBlank
     content: Annotated[str, Field(pattern=r"\S")]
-    enabled: bool = True
 
 
 class SkillSummary(BaseModel):
@@ -27,7 +26,6 @@ class SkillSummary(BaseModel):
     id: int
     name: str
     description: str
-    enabled: bool
     created_at: str
     updated_at: str
 
@@ -45,7 +43,7 @@ _NOT_FOUND = {404: {"description": "找不到 Skill。"}}
 _CONFLICT = {409: {"description": "Skill 名称已存在。"}}
 
 
-@router.get("", summary="列出 Skills", response_description="含启用状态的 Skill 目录。")
+@router.get("", summary="列出 Skills", response_description="Skill 摘要目录。")
 async def list_skills(repository: SkillDependency) -> list[SkillSummary]:
     return [SkillSummary.model_validate(row) for row in await repository.list_skills()]
 

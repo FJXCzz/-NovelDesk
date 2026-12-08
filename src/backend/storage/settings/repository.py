@@ -14,62 +14,47 @@ class SkillRepository:
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         self._session_factory = session_factory
 
-    async def list_skills(self) -> list[SkillRow]:
-        async with self._session_factory() as session:
-            return list(
-                await session.scalars(
-                    select(SkillRow)
-                    .options(
-                        load_only(
-                            SkillRow.id,
-                            SkillRow.name,
-                            SkillRow.description,
-                            SkillRow.enabled,
-                            SkillRow.created_at,
-                            SkillRow.updated_at,
-                        )
-                    )
-                    .order_by(SkillRow.id)
+    async def list_skills(self, skill_ids: list[int] | None = None) -> list[SkillRow]:
+        """查询 Skill 摘要；None 表示全部，空列表直接返回空结果。"""
+        if skill_ids == []:
+            return []
+        statement = (
+            select(SkillRow)
+            .options(
+                load_only(
+                    SkillRow.id,
+                    SkillRow.name,
+                    SkillRow.description,
+                    SkillRow.created_at,
+                    SkillRow.updated_at,
                 )
             )
+            .order_by(SkillRow.id)
+        )
+        if skill_ids is not None:
+            statement = statement.where(SkillRow.id.in_(skill_ids))
+        async with self._session_factory() as session:
+            return list(await session.scalars(statement))
 
     async def get(self, skill_id: int) -> SkillRow | None:
         async with self._session_factory() as session:
             return await session.get(SkillRow, skill_id)
 
-    async def get_enabled_summaries(
-        self, skill_ids: list[int]
-    ) -> list[tuple[int, str, str]]:
-        """只查询生成系统提示词所需的 ID、名称和简介。"""
-        async with self._session_factory() as session:
-            rows = await session.execute(
-                select(SkillRow.id, SkillRow.name, SkillRow.description)
-                .where(SkillRow.id.in_(skill_ids), SkillRow.enabled.is_(True))
-                .order_by(SkillRow.id)
-            )
-            return [(row.id, row.name, row.description) for row in rows]
-
-    async def create(
-        self, *, name: str, description: str, content: str, enabled: bool
-    ) -> SkillRow:
+    async def create(self, *, name: str, description: str, content: str) -> SkillRow:
         async with self._session_factory.begin() as session:
-            row = SkillRow(
-                name=name, description=description, content=content, enabled=enabled
-            )
+            row = SkillRow(name=name, description=description, content=content)
             session.add(row)
             await session.flush()
             return row
 
     async def update(
-        self, skill_id: int, *, name: str, description: str, content: str, enabled: bool
+        self, skill_id: int, *, name: str, description: str, content: str
     ) -> SkillRow | None:
         async with self._session_factory.begin() as session:
             return await session.scalar(
                 update(SkillRow)
                 .where(SkillRow.id == skill_id)
-                .values(
-                    name=name, description=description, content=content, enabled=enabled
-                )
+                .values(name=name, description=description, content=content)
                 .returning(SkillRow)
             )
 

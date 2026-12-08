@@ -20,9 +20,9 @@
 
 ## 工具目录与 Skill 加载
 
-`registry.py` 维护可供用户选择的业务工具目录。新增业务工具后，把实例登记到其中，`GET /settings/tools` 与新会话的工具选择都会自动识别。工具名称是持久化标识，已创建会话按保存的名称解析。工具顺序使用注册表顺序。
+`registry.py` 维护可供用户选择的业务工具目录。新增业务工具后，把实例和中文显示名称一起登记到其中，`GET /settings/tools` 返回工具名称、中文显示名称与 LangChain 工具的 `description`，前端自动生成选择项和悬浮提示。工具名称是持久化标识，已创建会话按保存的名称解析。工具顺序使用注册表顺序。
 
-`skills.py` 提供 `load_skill`。选中至少一个 Skill 才自动把这个工具绑定到 Agent。模型入参只有整数 `skill_id`，通过系统提示词中的目录选择。工具先检查 ID 是否在当前会话的 allowed_skill_ids 内，再读取对应数据库行，确认仍启用后返回完整 Markdown 正文。返回值由 LangChain 作为 ToolMessage 交给模型，参与正常的 ReAct 循环和检查点保存。Skill 加载没有画布候选事件。
+`skills.py` 提供 `load_skill`。选中至少一个 Skill 才自动把这个工具绑定到 Agent。模型入参只有整数 `skill_id`，通过系统提示词中的目录选择。工具先检查 ID 是否在当前会话的 allowed_skill_ids 内，再读取对应数据库行，找到记录后返回完整 Markdown 正文。返回值由 LangChain 作为 ToolMessage 交给模型，参与正常的 ReAct 循环和检查点保存。Skill 加载没有画布候选事件。
 
 ## 参数、候选和回执
 

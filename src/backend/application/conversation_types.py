@@ -6,7 +6,6 @@ from pydantic import BaseModel, ConfigDict, Field, PositiveInt, field_validator
 
 from ..context.attachments import AttachmentReference
 from ..core.tools.proposals import ProposalKind
-from ..core.tools.registry import list_tools
 
 
 class AgentConfig(BaseModel):
@@ -14,9 +13,7 @@ class AgentConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    tool_names: list[str] = Field(
-        default_factory=lambda: [tool.name for tool in list_tools()]
-    )
+    tool_names: list[str] = Field(default_factory=list)
     skill_ids: list[PositiveInt] = Field(default_factory=list)
 
     @field_validator("tool_names", "skill_ids")

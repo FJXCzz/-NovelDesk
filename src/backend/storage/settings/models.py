@@ -18,7 +18,6 @@ class SkillRow(TimestampMixin, Base):
     name: Mapped[str] = mapped_column(Text, unique=True)
     description: Mapped[str] = mapped_column(Text)
     content: Mapped[str] = mapped_column(Text)
-    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
 class ModelProfileRow(Base):

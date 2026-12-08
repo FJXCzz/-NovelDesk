@@ -78,7 +78,7 @@ class NovelApplication:
         text: str,
         *,
         preset_id: str,
-        agent_config: AgentConfig | None = None,
+        agent_config: AgentConfig,
         model_profile_id: int | None = None,
         reasoning_effort: str | None = None,
         target_chapter_id: int | None = None,
@@ -97,22 +97,20 @@ class NovelApplication:
             if await self._repository.get_novel(self._novel_id) is None:
                 raise NovelNotFoundError(f"找不到小说 {self._novel_id}。")
 
-            capabilities = agent_config or AgentConfig()
-            skills = await self._skill_repository.get_enabled_summaries(
-                capabilities.skill_ids
-            )
-            missing = set(capabilities.skill_ids) - {
-                skill_id for skill_id, _, _ in skills
-            }
+            skills = await self._skill_repository.list_skills(agent_config.skill_ids)
+            missing = set(agent_config.skill_ids) - {skill.id for skill in skills}
             if missing:
-                raise ValueError(f"以下 Skill 不存在或已停用：{sorted(missing)}。")
+                raise ValueError(f"以下 Skill 不存在：{sorted(missing)}。")
             runtime_context = AgentRuntimeContext(
                 self._novel_id,
                 self._repository,
                 self._skill_repository,
-                frozenset(capabilities.skill_ids),
+                frozenset(agent_config.skill_ids),
             )
-            prompt = await self._prompts.build_system_prompt(preset_id, skills)
+            prompt = await self._prompts.build_system_prompt(
+                preset_id,
+                [(skill.id, skill.name, skill.description) for skill in skills],
+            )
             context = await self._build_first_context(
                 preset,
                 target_chapter_id,
@@ -130,12 +128,12 @@ class NovelApplication:
                 llm_config, selection = await self._conversation_model(
                     model_profile_id=model_profile_id, reasoning_effort=reasoning_effort
                 )
-                agent = self._create_agent(llm_config, capabilities)
+                agent = self._create_agent(llm_config, agent_config)
                 conversation = await self._repository.create_conversation(
                     self._novel_id,
                     preset=preset_id,
                     model_config=selection,
-                    agent_config=capabilities.model_dump(),
+                    agent_config=agent_config.model_dump(),
                 )
 
             # 在向客户端发出会话 ID 前登记该 ID，覆盖首轮流式生成。

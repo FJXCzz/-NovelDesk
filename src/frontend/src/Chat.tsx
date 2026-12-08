@@ -85,7 +85,7 @@ export function Chat({
   const profiles = useQuery({
     queryKey: ['profiles'], queryFn: () => api<ProfileCatalog>('/settings/model-profiles'),
   })
-  const tools = useQuery({ queryKey: ['tools'], queryFn: () => api<ToolSummary[]>('/settings/tools'), enabled: !selected })
+  const tools = useQuery({ queryKey: ['tools'], queryFn: () => api<ToolSummary[]>('/settings/tools') })
   const skills = useQuery({ queryKey: ['skills'], queryFn: () => api<SkillSummary[]>('/settings/skills') })
   const cards = useQuery({
     queryKey: [...novelsKey, 'cards'], queryFn: () => api<Card[]>(root + '/setting-cards'),
@@ -104,11 +104,11 @@ export function Chat({
   const effort = selection.effort !== undefined ? selection.effort : changedModel ? null : row?.reasoning_effort
   const messages = reply?.messages ?? history.data ?? EMPTY_MESSAGES
   const availableTools = tools.data ?? []
-  const enabledSkills = skills.data?.filter((item) => item.enabled) ?? []
+  const availableSkills = skills.data ?? []
   const chosenCapabilities: AgentConfig = {
     tool_names: (capabilities?.tool_names ?? availableTools.map((item) => item.name))
       .filter((name) => availableTools.some((item) => item.name === name)),
-    skill_ids: (capabilities?.skill_ids ?? []).filter((id) => enabledSkills.some((item) => item.id === id)),
+    skill_ids: (capabilities?.skill_ids ?? []).filter((id) => availableSkills.some((item) => item.id === id)),
   }
   const catalogReady = tools.isSuccess && skills.isSuccess
   const canSubmit = !locked && (selected ? (!!reply || history.isSuccess) : catalogReady) && !!text.trim()
@@ -350,7 +350,7 @@ export function Chat({
             {Object.entries(presets).map(([id, label]) => <button type="button" key={id}
               aria-pressed={preset === id} onClick={() => setPreset(id as Preset)}>{label}</button>)}
           </div>
-          <AgentCapabilities tools={availableTools} skills={skills.data ?? []} value={chosenCapabilities}
+          <AgentCapabilities tools={availableTools} skills={availableSkills} value={chosenCapabilities}
             onChange={setCapabilities} busy={locked} loading={tools.isLoading || skills.isLoading}
             error={tools.error || skills.error} />
           {preset === 'prose' && <label className="target-chapter">目标章
@@ -366,9 +366,13 @@ export function Chat({
             <Feedback loading={cards.isLoading || chapters.isLoading} error={cards.error || chapters.error}>
               {!cards.data?.length && '暂无已保存的设定卡'}
             </Feedback>
+            <div className="capability-heading"><strong>设定卡</strong>
+              <button type="button" disabled={locked || cards.isLoading} onClick={() => setCardIds((cards.data ?? []).map((card) => card.id))}>全选</button>
+              <button type="button" disabled={locked || cards.isLoading} onClick={() => setCardIds([])}>清空</button>
+            </div>
             <div className="card-choices">
               {cards.data?.map((card) => <label key={card.id}>
-                <input type="checkbox" checked={cardIds.includes(card.id)} onChange={(event) => {
+                <input type="checkbox" disabled={locked} checked={cardIds.includes(card.id)} onChange={(event) => {
                   const checked = event.target.checked
                   setCardIds((ids) => checked ? [...ids, card.id] : ids.filter((id) => id !== card.id))
                 }} />{card.name}
@@ -384,7 +388,7 @@ export function Chat({
             </div>
           </details>}
         </div>}
-        {selected && row?.agent_config && <SavedCapabilities value={row.agent_config} skills={skills.data ?? []} />}
+        {selected && row?.agent_config && <SavedCapabilities value={row.agent_config} tools={availableTools} skills={availableSkills} />}
         {!!attachments.length && <div className="chips composer-attachments">{attachments.map((item, index) =>
           <button className="chat-chip" type="button" key={index} aria-label={'移除引用 ' + (item.label ?? kinds[item.kind])}
             onClick={() => setAttachments(attachments.filter((_, i) => i !== index))}>

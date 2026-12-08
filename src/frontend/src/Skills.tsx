@@ -7,7 +7,7 @@ import { Feedback } from './ui'
 import './capabilities.css'
 
 const endpoint = '/settings/skills'
-const emptySkill: SkillInput = { name: '', description: '', content: '', enabled: true }
+const emptySkill: SkillInput = { name: '', description: '', content: '' }
 
 export function Skills() {
   const client = useQueryClient()
@@ -48,7 +48,7 @@ export function Skills() {
         {catalog.data?.map((skill) => <button type="button" key={skill.id} disabled={action.isPending}
           className={'settings-row' + (selected === skill.id ? ' active' : '')}
           aria-pressed={selected === skill.id} onClick={() => choose(skill.id)}>
-          <span>{skill.name}</span>{!skill.enabled && <small>停用</small>}
+          <span>{skill.name}</span>
         </button>)}
       </aside>
       <div>
@@ -72,7 +72,7 @@ function SkillForm({ value, busy, save, remove }: {
   remove?: () => void
 }) {
   const [form, setForm] = useState<SkillInput>({
-    name: value.name, description: value.description, content: value.content, enabled: value.enabled,
+    name: value.name, description: value.description, content: value.content,
   })
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -84,8 +84,6 @@ function SkillForm({ value, busy, save, remove }: {
     <label>简介<textarea required rows={3} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
     <p className="capability-hint">简介会在新会话的系统提示词中展示给模型。</p>
     <label>完整指南（Markdown）<textarea required rows={13} value={form.content} onChange={(event) => setForm({ ...form, content: event.target.value })} /></label>
-    <label className="capability-choice"><input type="checkbox" checked={form.enabled}
-      onChange={(event) => setForm({ ...form, enabled: event.target.checked })} />允许新会话选择及读取</label>
     <div className="form-actions">
       <button className="primary" disabled={busy} type="submit"><Save size={15} />保存</button>
       {remove && <button type="button" disabled={busy} onClick={remove}><Trash2 size={15} />删除</button>}

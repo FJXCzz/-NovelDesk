@@ -16,13 +16,13 @@
 
 ## 会话级工具与 Skills
 
-`conversation_types.py` 的 `AgentConfig` 保存两个列表。首次发送未指定时，使用全部注册的业务工具，Skill 列表为空。明确传空列表时该能力不启用。
+`conversation_types.py` 的 `AgentConfig` 保存两个列表。两个列表默认均为空。前端新会话默认勾选全部业务工具、Skills 默认不勾选；首次发送将实际选中的列表交给后端。
 
-1. `start_conversation()` 校验 Skill 都存在且处于启用状态，取回所选 Skill 的 ID、名称和简介，再调用 `PromptSettings.build_system_prompt()` 生成首轮系统消息。
+1. `start_conversation()` 使用 `list_skills(skill_ids)` 查询所选 Skill 摘要并校验 ID 都存在，取出 ID、名称和简介，再调用 `PromptSettings.build_system_prompt()` 生成首轮系统消息。
 2. `_create_agent()` 通过工具注册表按名称取出工具，选择了任一 Skill 时自动添加 `load_skill`。
 3. 创建会话时把 `agent_config` 和 `model_config` 写入会话目录。首轮三条消息和后续图状态随检查点保存。
 4. `send_message()` 使用原会话的能力选择重建 Agent。保存的系统消息仍从原线程恢复，Skill 目录因此保持首轮的内容和顺序。
-5. 每轮把仓储和允许的 Skill ID 集合放入 `AgentRuntimeContext`。模型需要详细指南时调用 `load_skill(skill_id)`，工具判断范围及启用状态，再返回当前正文。即使设置页后来停用、删除或修改简介，旧会话的目录仍保留当初保存的版本。历史上已经加载的正文仍存在于历史消息中。Skill 回执作为 ToolMessage 进入检查点，聊天和画布事件沿用原协议。
+5. 每轮把仓储和允许的 Skill ID 集合放入 `AgentRuntimeContext`。模型需要详细指南时调用 `load_skill(skill_id)`，工具判断范围及记录是否存在，再返回当前正文。即使设置页后来删除 Skill 或修改简介，旧会话的目录仍保留当初保存的版本。历史上已经加载的正文仍存在于历史消息中。Skill 回执作为 ToolMessage 进入检查点，聊天和画布事件沿用原协议。
 
 ## 画布改写
 

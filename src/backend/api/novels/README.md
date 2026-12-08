@@ -34,7 +34,7 @@
 }
 ```
 
-`tool_names` 从 `GET /settings/tools` 取得，`skill_ids` 从 `GET /settings/skills` 取得已启用的 ID。未知工具、停用或不存在的 Skill 返回 400，尚未登记会话。省略配置默认选择全部业务工具、无 Skill。显式空列表可以关闭全部业务工具或 Skills。选了 Skill 时自动提供 `load_skill`，它无需出现在 tool_names 中。
+`tool_names` 从 `GET /settings/tools` 取得，`skill_ids` 从 `GET /settings/skills` 取得 ID。未知工具或不存在的 Skill 返回 400，尚未登记会话。`agent_config` 及其中未提供的列表默认使用空列表；前端默认勾选全部业务工具，发送实际选择。选了 Skill 时自动提供 `load_skill`，它无需出现在 tool_names 中。
 
 会话目录返回创建时保存的 `agent_config`。续聊请求只使用已有的能力选择，并可照常切换模型。Skill 回执作为内部工具消息保存；画布只在候选工具调用时产生候选事件。
 
