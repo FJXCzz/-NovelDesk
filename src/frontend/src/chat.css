@@ -4,7 +4,7 @@
   height: 100%;
   min-height: 0;
   min-width: 0;
-  container-type: inline-size;
+  container-type: size;
 }
 .chat-shell.nav-collapsed { grid-template-columns: minmax(0, 1fr); }
 
@@ -186,10 +186,12 @@
   background: var(--surface);
 }
 .composer-box:focus-within { border-color: color-mix(in srgb, var(--pine) 55%, var(--line)); }
-.composer-box textarea {
+.composer-editor { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.composer-editor textarea {
   display: block;
-  min-height: 49px;
-  max-height: 26vh;
+  field-sizing: content;
+  min-height: calc(3lh + 18px);
+  max-height: min(calc(8lh + 18px), 28cqh);
   padding: 9px;
   border: 0;
   border-radius: 10px;
@@ -197,6 +199,15 @@
   resize: vertical;
   font-size: 13px;
 }
+.composer-editor.expanded textarea {
+  height: min(60cqh, 40rem);
+  min-height: min(60cqh, 40rem);
+  max-height: min(60cqh, 40rem);
+  resize: none;
+}
+.composer-expand { margin: 3px 4px 0 0; color: var(--muted); }
+.composer:has(.composer-editor.expanded) .first-options { max-height: min(15cqh, 160px); }
+.composer:has(.composer-editor.expanded) .composer-attachments { max-height: min(10cqh, 69px); }
 .composer-bar {
   display: flex;
   flex-wrap: wrap;

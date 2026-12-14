@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createPortal } from 'react-dom'
 import {
-  ArrowUp, BookOpen, LoaderCircle, MessageCircle, PanelLeft, Paperclip, Pencil, Plus, Trash2, X,
+  ArrowUp, BookOpen, LoaderCircle, Maximize2, MessageCircle, Minimize2, PanelLeft, Paperclip, Pencil, Plus, Trash2, X,
 } from 'lucide-react'
 import { MarkdownContent } from './MarkdownContent'
 import { useDialog } from './Dialogs'
@@ -81,6 +81,9 @@ export function Chat({
   const [renaming, setRenaming] = useState(false)
   const openDialog = useDialog()
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [composerExpanded, setComposerExpanded] = useState(false)
+  const composerInput = useRef<HTMLTextAreaElement>(null)
+  const composerInputId = useId()
 
   const controllers = useRef(new Map<string, AbortController>())
   const mounted = useRef(false)
@@ -464,17 +467,28 @@ export function Chat({
             {item.label || kinds[item.kind]}<X size={13} />
           </button>)}</div>}
         <div className="composer-box">
-          <textarea aria-label="消息" placeholder="写下你的想法或写作要求…" value={text} rows={3}
-            onChange={(event) => {
-              const value = event.target.value
-              setTexts((old) => ({ ...old, [key]: value }))
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
-                event.preventDefault()
-                event.currentTarget.form?.requestSubmit()
-              }
-            }} />
+          <div className={'composer-editor' + (composerExpanded ? ' expanded' : '')}>
+            <textarea id={composerInputId} ref={composerInput} aria-label="消息"
+              placeholder="写下你的想法或写作要求…" value={text} rows={3}
+              onChange={(event) => {
+                const value = event.target.value
+                setTexts((old) => ({ ...old, [key]: value }))
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
+                  event.preventDefault()
+                  event.currentTarget.form?.requestSubmit()
+                }
+              }} />
+            <IconButton className="icon-button composer-expand"
+              label={composerExpanded ? '收起输入框' : '展开输入框'} aria-controls={composerInputId} aria-expanded={composerExpanded}
+              onClick={() => {
+                setComposerExpanded(!composerExpanded)
+                composerInput.current?.focus({ preventScroll: true })
+              }}>
+              {composerExpanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+            </IconButton>
+          </div>
           <div className="composer-bar">
             {selected && <div className="chat-picker-anchor">
               <IconButton label={pickerOpen ? '关闭引用面板' : '引用小说资料'} aria-expanded={pickerOpen} onClick={() => setPickerOpen(!pickerOpen)}>
