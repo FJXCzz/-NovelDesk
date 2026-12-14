@@ -85,7 +85,7 @@ class SendMessageRequest(BaseModel):
     attachments: list[ChatAttachment] = Field(
         default_factory=list,
         max_length=MAX_ATTACHMENTS,
-        description="仅本轮提供给模型参考的小说资料。聊天历史保留引用标签。",
+        description="仅本轮提供给模型参考的小说资料或聊天选区。聊天历史保留引用标签。",
     )
 
 

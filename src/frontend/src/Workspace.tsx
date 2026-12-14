@@ -152,6 +152,7 @@ export function Workspace({ novel, novels, chooseNovel, onDelete }: {
   }
 
   function openAttachment(item: Attachment) {
+    if (item.kind === 'chat_quote') return
     setNotice('')
     if (item.draft) {
       const candidateKey = `${item.draft.proposal_id}:${item.draft.item_index}`

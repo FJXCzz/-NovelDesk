@@ -20,7 +20,7 @@ export type SkillInput = { name: string; description: string; content: string }
 export type SkillSummary = Omit<SkillInput, 'content'> & { id: number; created_at: string; updated_at: string }
 export type Skill = SkillSummary & { content: string }
 export type Conversation = { agent_config: AgentConfig; id: string; title: string; preset: Preset; model_profile_id?: number | null; reasoning_effort?: string | null }
-export type Attachment = { kind: Kind; resource_id?: number | null; content?: string; label?: string; draft?: { proposal_id: string; item_index: number } | null }
+export type Attachment = { kind: Kind | 'chat_quote'; resource_id?: number | null; content?: string; label?: string; draft?: { proposal_id: string; item_index: number } | null }
 export type Message = { role: 'user' | 'assistant'; text: string; attachments?: Attachment[] }
 export type Profile = {
   name: string

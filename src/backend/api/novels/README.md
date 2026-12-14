@@ -99,7 +99,7 @@ data: {"type":"canvas_proposal","phase":"ready","proposal_id":"p1","kind":"chapt
 
 ### 续聊引用
 
-`attachments` 用于 `POST /novels/{novel_id}/conversations/{conversation_id}/messages`。画布的「附到聊天」和聊天框的「引用」都用这个字段。
+`attachments` 用于 `POST /novels/{novel_id}/conversations/{conversation_id}/messages`。画布、小说资料和聊天区选中文字的引用都用这个字段。
 
 ```json
 {
@@ -107,17 +107,20 @@ data: {"type":"canvas_proposal","phase":"ready","proposal_id":"p1","kind":"chapt
   "attachments": [
     {"kind": "overview"},
     {"kind": "chapter_outline", "resource_id": 57},
-    {"kind": "prose", "resource_id": 57, "content": "门缝里透出一点微光。"}
+    {"kind": "prose", "resource_id": 57, "content": "门缝里透出一点微光。"},
+    {"kind": "chat_quote", "label": "引用助手回复", "content": "可以在第二章提前交代门锁坏了。"}
   ]
 }
 ```
 
 | 字段 | 用途 |
 | --- | --- |
-| `kind` | `overview`、`setting_card`、`volume_outline`、`chapter_outline` 或 `prose`。 |
+| `kind` | `overview`、`setting_card`、`volume_outline`、`chapter_outline`、`prose` 或 `chat_quote`。 |
 | `resource_id` | 正式设定卡、卷或章节的 ID。概况自动取路由所指的小说。 |
 | `content` | 当前文字。正式资料省略它时由后端读取已保存的内容。有未保存改动或只附正文片段时，可显式传文本。 |
 | `draft` | 未保存候选的 `proposal_id` 和从零开始的 `item_index`，须同时提供全文或片段 `content`。可带 `label` 供历史展示。 |
+
+聊天选区用 `chat_quote`，必须带非空的 `content`，可带 `label`，省略 `resource_id` 和 `draft`。选区原文进入本轮模型输入，聊天历史保留引用标签。
 
 每条续聊最多 12 份附件，渲染后合计最多 12,000 字符。格式不合法返回 `422`。资料已删除、不属于当前小说或合计超限时，流开始前返回 `400`。
 

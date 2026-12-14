@@ -36,17 +36,46 @@ function ContextUsageMeter({ usage }: { usage: ContextUsage }) {
 
 type ModelSelection = { profile?: number; effort?: string | null }
 type MenuPosition = { item: Conversation; x: number; y: number; trigger: HTMLButtonElement }
+type ChatQuote = { thread: string; content: string; label: string; x: number; y: number }
 type Reply = { messages: Message[]; running: boolean; error?: string }
 const EMPTY_MESSAGES: Message[] = []
 const MAX_ATTACHMENTS = 12
+const MAX_ATTACHMENT_CHARS = 12_000
 
 function selectionKey(id: string | null) {
   return id ?? 'new'
 }
 
 function attachmentKey(item: Attachment) {
+  if (item.kind === 'chat_quote') return JSON.stringify([item.kind, item.label, item.content])
   if (item.draft) return item.kind + ':' + item.draft.proposal_id + ':' + item.draft.item_index
   return item.kind + ':' + (item.resource_id ?? '')
+}
+
+function attachmentLabel(item: Attachment) {
+  return item.label ?? (item.kind === 'chat_quote' ? '聊天引用' : kinds[item.kind])
+}
+
+function readChatQuote(log: HTMLElement, thread: string): ChatQuote | null {
+  const selection = window.getSelection()
+  const content = selection?.toString().trim()
+  if (!selection || selection.rangeCount !== 1 || !content) return null
+  const range = selection.getRangeAt(0)
+  const start = (range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement)
+    ?.closest('.markdown-content')
+  const end = (range.endContainer instanceof Element ? range.endContainer : range.endContainer.parentElement)
+    ?.closest('.markdown-content')
+  const message = start?.closest('article.message')
+  if (!start || start !== end || !message || !log.contains(message)) return null
+
+  const rect = range.getBoundingClientRect()
+  const top = Math.max(rect.top, log.getBoundingClientRect().top)
+  return {
+    thread, content,
+    label: message.classList.contains('assistant') ? '引用助手回复' : '引用我的消息',
+    x: Math.max(8, Math.min(rect.left, window.innerWidth - 140)),
+    y: Math.min(window.innerHeight - 40, top >= 48 ? top - 39 : rect.bottom + 6),
+  }
 }
 
 export function Chat({
@@ -81,6 +110,7 @@ export function Chat({
   const [renaming, setRenaming] = useState(false)
   const openDialog = useDialog()
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [quote, setQuote] = useState<ChatQuote | null>(null)
   const [composerExpanded, setComposerExpanded] = useState(false)
   const composerInput = useRef<HTMLTextAreaElement>(null)
   const composerInputId = useId()
@@ -100,6 +130,7 @@ export function Chat({
   const locked = !!reply?.running
   const novelsKey = ['novel', novel.id] as const
   const usageKey = ['context-usage', novel.id] as const
+  const activeQuote = quote?.thread === selected ? quote : null
   const conversations = useQuery({
     queryKey: [...novelsKey, 'conversations'],
     queryFn: () => api<Conversation[]>(root + '/conversations'),
@@ -165,6 +196,7 @@ export function Chat({
   function changeConversation(id: string | null) {
     if (id === selected) return
     latest.current = { ...latest.current, selected: id }
+    setQuote(null)
     setAttachments([])
     setPickerOpen(false)
     select(id)
@@ -172,6 +204,38 @@ export function Chat({
 
   function updateSelection(value: ModelSelection) {
     setSelections((old) => ({ ...old, [key]: value }))
+  }
+
+  useEffect(() => {
+    if (!activeQuote) return
+    const clear = () => setQuote(null)
+    const clearOnSelectionChange = () => {
+      if (window.getSelection()?.toString().trim() !== activeQuote.content) clear()
+    }
+    const clearOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') clear() }
+    document.addEventListener('selectionchange', clearOnSelectionChange)
+    document.addEventListener('keydown', clearOnEscape)
+    window.addEventListener('resize', clear)
+    return () => {
+      document.removeEventListener('selectionchange', clearOnSelectionChange)
+      document.removeEventListener('keydown', clearOnEscape)
+      window.removeEventListener('resize', clear)
+    }
+  }, [activeQuote])
+
+  function addQuote(item: ChatQuote) {
+    if (item.thread !== selected || attachments.length >= MAX_ATTACHMENTS) return
+    const attachment: Attachment = { kind: 'chat_quote', content: item.content, label: item.label }
+    if ([...item.content].length + item.label.length + 4 > MAX_ATTACHMENT_CHARS) {
+      setErrors((old) => ({ ...old, [key]: new Error('引用文字太长，请缩短选区。') }))
+      return
+    }
+    if (!attachments.some((existing) => attachmentKey(existing) === attachmentKey(attachment))) {
+      setAttachments([...attachments, attachment])
+    }
+    setQuote(null)
+    window.getSelection()?.removeAllRanges()
+    composerInput.current?.focus({ preventScroll: true })
   }
 
   function clearReply(id: string) {
@@ -394,10 +458,18 @@ export function Chat({
         <IconButton label={navigation ? '收起会话导航' : '展开会话导航'} onClick={() => setNavigation(!navigation)}><PanelLeft size={17} /></IconButton>
         <strong>{selected ? row?.title || '写作会话' : '新会话'}</strong>
       </header>
-      <div ref={scroll} className="chat-log scroll" aria-label="聊天记录" onScroll={(event) => {
-        const node = event.currentTarget
-        followOutput.current = node.scrollHeight - node.scrollTop - node.clientHeight < 64
-      }}>
+      <div ref={scroll} className="chat-log scroll" aria-label="聊天记录"
+        onPointerUp={(event) => setQuote(selected ? readChatQuote(event.currentTarget, selected) : null)}
+        onKeyUp={(event) => {
+          if (event.shiftKey || event.key === 'Shift') {
+            setQuote(selected ? readChatQuote(event.currentTarget, selected) : null)
+          }
+        }}
+        onScroll={(event) => {
+          const node = event.currentTarget
+          followOutput.current = node.scrollHeight - node.scrollTop - node.clientHeight < 64
+          if (activeQuote) setQuote(null)
+        }}>
         {selected && !reply && <Feedback loading={history.isLoading} error={history.error} />}
         {!messages.length && !selected && <div className="chat-empty">
           <div className="chat-empty-icon"><BookOpen size={26} strokeWidth={1.5} /></div>
@@ -410,11 +482,20 @@ export function Chat({
             ? (item.text ? <MarkdownContent text={item.text} /> : locked && <span className="thinking"><LoaderCircle className="spin" size={15} />正在生成</span>)
             : <MarkdownContent text={item.text} />}
           {!!item.attachments?.length && <div className="chips">{item.attachments.map((attachment, i) =>
-            <button type="button" key={i} className="chat-chip" onClick={() => openAttachment(attachment)}>
-              <Paperclip size={12} />{attachment.label ?? kinds[attachment.kind]}
-            </button>)}</div>}
+            attachment.kind === 'chat_quote'
+              ? <span key={i} className="chat-chip"><Paperclip size={12} />{attachmentLabel(attachment)}</span>
+              : <button type="button" key={i} className="chat-chip" onClick={() => openAttachment(attachment)}>
+                <Paperclip size={12} />{attachmentLabel(attachment)}
+              </button>)}</div>}
         </article>)}
       </div>
+      {activeQuote && createPortal(<button type="button" className="chat-quote-action"
+        style={{ left: activeQuote.x, top: activeQuote.y }}
+        title={attachments.length >= MAX_ATTACHMENTS ? '本轮引用已满' : undefined}
+        disabled={attachments.length >= MAX_ATTACHMENTS}
+        onMouseDown={(event) => event.preventDefault()} onClick={() => addQuote(activeQuote)}>
+        <Paperclip size={14} />引用到对话
+      </button>, document.body)}
       <form className="composer" onSubmit={(event) => void send(event)}>
         <Feedback error={errors[key] || reply?.error || profiles.error} />
         {!selected && <div className="first-options">
@@ -462,9 +543,9 @@ export function Chat({
         </div>}
         {selected && row?.agent_config && <SavedCapabilities value={row.agent_config} tools={availableTools} skills={availableSkills} />}
         {!!attachments.length && <div className="chips composer-attachments">{attachments.map((item, index) =>
-          <button className="chat-chip" type="button" key={index} aria-label={'移除引用 ' + (item.label ?? kinds[item.kind])}
+          <button className="chat-chip" type="button" key={index} aria-label={'移除引用 ' + attachmentLabel(item)}
             onClick={() => setAttachments(attachments.filter((_, i) => i !== index))}>
-            {item.label || kinds[item.kind]}<X size={13} />
+            {attachmentLabel(item)}<X size={13} />
           </button>)}</div>}
         <div className="composer-box">
           <div className={'composer-editor' + (composerExpanded ? ' expanded' : '')}>

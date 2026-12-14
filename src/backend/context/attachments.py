@@ -13,7 +13,12 @@ MAX_ATTACHMENTS = 12
 MAX_ATTACHMENT_CHARS = 12_000
 
 type AttachmentKind = Literal[
-    "overview", "setting_card", "volume_outline", "chapter_outline", "prose"
+    "overview",
+    "setting_card",
+    "volume_outline",
+    "chapter_outline",
+    "prose",
+    "chat_quote",
 ]
 _LABELS: dict[AttachmentKind, str] = {
     "overview": "故事概况",
@@ -21,6 +26,7 @@ _LABELS: dict[AttachmentKind, str] = {
     "volume_outline": "卷纲",
     "chapter_outline": "章纲",
     "prose": "正文",
+    "chat_quote": "聊天引用",
 }
 
 
@@ -34,7 +40,7 @@ class DraftReference(BaseModel):
 
 
 class ChatAttachment(BaseModel):
-    """引用已保存资料，或附上当前画布的文字。"""
+    """引用正式资料、画布文字或聊天选区。"""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -49,6 +55,12 @@ class ChatAttachment(BaseModel):
     @model_validator(mode="after")
     def check_source(self) -> "ChatAttachment":
         """校验正式资料、前端候选和用户附带全文的组合。"""
+        if self.kind == "chat_quote":
+            if self.resource_id is not None or self.draft is not None:
+                raise ValueError("聊天引用不使用小说资料 ID 或候选引用。")
+            if self.content is None or not self.content.strip():
+                raise ValueError("请提供聊天引用的原文。")
+            return self
         if self.draft is not None and (
             self.resource_id is not None or self.content is None
         ):
@@ -91,7 +103,7 @@ class AttachmentBuilder:
             chars += len(block) + (2 if blocks else 0)
             if chars > MAX_ATTACHMENT_CHARS:
                 raise ValueError(
-                    f"本次引用超过 {MAX_ATTACHMENT_CHARS} 字符，请减少资料或选用正文片段。"
+                    f"本次引用超过 {MAX_ATTACHMENT_CHARS} 字符，请减少引用或缩短选区。"
                 )
             references.append(
                 {
@@ -116,6 +128,8 @@ class AttachmentBuilder:
     ) -> tuple[str, str]:
         kind = attachment.kind
         resource_id = attachment.resource_id
+        if kind == "chat_quote":
+            return attachment.label or _LABELS[kind], attachment.content or ""
         if attachment.draft is not None:
             # 候选只在前端存在，直接采用随请求提交的当前内容。
             label = attachment.label or _LABELS[kind]

@@ -165,6 +165,8 @@
 .chat-main .chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .message .chips { margin-top: 7px; }
 .chat-main .chat-chip {
+  display: inline-flex;
+  align-items: center;
   max-width: 100%;
   gap: 4px;
   padding: 3px 6px;
@@ -177,6 +179,14 @@
   overflow-wrap: anywhere;
 }
 .chat-main .chat-chip svg { flex: none; }
+.chat-quote-action {
+  position: fixed;
+  z-index: 21;
+  padding: 5px 9px;
+  color: var(--pine);
+  font-size: 12px;
+  box-shadow: var(--shadow);
+}
 .composer-attachments { max-height: 69px; overflow: auto; }
 .composer-box {
   min-width: 0;

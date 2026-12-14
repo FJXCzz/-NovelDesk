@@ -184,7 +184,7 @@ class NovelApplication:
                 self._skill_repository,
                 frozenset(capabilities.skill_ids),
                 model_context=(
-                    "以下是用户为本次消息引用的小说资料。\n\n" + attachment_context
+                    "以下是用户为本次消息引用的内容。\n\n" + attachment_context
                     if attachment_context
                     else ""
                 ),
