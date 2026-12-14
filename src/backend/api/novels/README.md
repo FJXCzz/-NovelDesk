@@ -2,7 +2,7 @@
 
 启动后端后，`/docs` 可查看全部接口的标题、行为说明和响应，`/openapi.json` 提供可供客户端读取的 OpenAPI 定义。
 
-`projects.py` 管理小说项目，`setting_cards.py`、`volumes.py` 与 `chapters.py` 管理对应资料。`conversations.py` 处理会话目录、发送、历史和删除，`rewrites.py` 处理独立选区改写。
+`projects.py` 管理小说项目，`setting_cards.py`、`volumes.py` 与 `chapters.py` 管理对应资料。`conversations.py` 处理会话目录、发送、历史、重命名和删除，`rewrites.py` 处理独立选区改写。
 
 | 接口 | 返回 |
 | --- | --- |
@@ -154,6 +154,7 @@ data: {"type":"canvas_proposal","phase":"ready","proposal_id":"p1","kind":"chapt
 | `GET`、`PATCH`、`DELETE /novels/{novel_id}/chapters/{chapter_id}` | 读取完整章节、保存修改和删除章节。 |
 | `GET /novels/{novel_id}/chapters/{chapter_id}/outline` | 单独读取章节大纲。 |
 | `GET /novels/{novel_id}/chapters/{chapter_id}/content` | 单独读取章节正文。 |
+| `PATCH /novels/{novel_id}/conversations/{conversation_id}` | 接收 `title`，去除首尾空白后要求 1～120 字符，更新会话标题并返回 `204`。 |
 | `DELETE /novels/{novel_id}/conversations/{conversation_id}` | 删除指定会话的检查点和目录记录。 |
 
 章节目录只返回 ID、章序、所属卷 ID 和标题，前端可以按章加载正文。`PATCH` 只更新传入的字段，章节传 `volume_id: null` 表示取消归卷。成功创建返回 `201`，成功删除返回 `204`。卷序或章序冲突返回 `409`。

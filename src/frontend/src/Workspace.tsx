@@ -4,6 +4,7 @@ import { BookOpen, FilePenLine, Files, MessageCircle, Pencil, Trash2 } from 'luc
 import { api, novelPath } from './api'
 import { CanvasView, useDraftEdits } from './Canvas'
 import { Chat } from './Chat'
+import { useDialog } from './Dialogs'
 import { WorkbenchLayout, paneOrder, type PaneId } from './layout'
 import { Materials, materialList } from './Materials'
 import { readPreference, savePreference } from './preferences'
@@ -49,6 +50,7 @@ function editingTarget({ kind, id }: Resource) {
 export function Workspace({ novel, novels, chooseNovel, onDelete }: {
   novel: Novel; novels: Novel[]; chooseNovel: (id: number) => void; onDelete: (id: number) => void
 }) {
+  const openDialog = useDialog()
   const client = useQueryClient()
   const [selected, setSelected] = useState<string | null>(null)
   const [visible, setVisible] = useState(visiblePreference)
@@ -188,7 +190,12 @@ export function Workspace({ novel, novels, chooseNovel, onDelete }: {
   }
 
   async function deleteNovel() {
-    if (!confirm(`删除「${novel.title || '未命名小说'}」及它的资料和会话？`)) return
+    const result = await openDialog({
+      title: '删除小说',
+      description: `删除「${novel.title || '未命名小说'}」及它的资料和会话？`,
+      action: '删除', danger: true,
+    })
+    if (result === null) return
     setFailure(null)
     setProjectBusy(true)
     try {

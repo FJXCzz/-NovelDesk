@@ -6,6 +6,7 @@ import {
 import { api, novelPath } from './api'
 import { draftAttachment, draftTitle, groupKey, officialId, saveDraft, updateAfterSave, useDraftEdits } from './canvas-drafts'
 import { MarkdownContent } from './MarkdownContent'
+import { useDialog } from './Dialogs'
 import { fieldFor, kindKeys, kinds, type Attachment, type Card, type Draft, type DraftData, type Kind, type Novel, type Volume } from './types'
 import { cardKinds, Feedback, IconButton } from './ui'
 import './canvas.css'
@@ -33,6 +34,7 @@ const fieldLabel: Record<Kind, string> = {
 }
 
 export function CanvasView({ novel, drafts, tabs, active, open, close, updateDrafts, edits, attach, onFocus }: CanvasProps) {
+  const openDialog = useDialog()
   const [section, setSection] = useState<Section>('all')
   const [listOpen, setListOpen] = useState(true)
   const activeDraft = drafts.find((draft) => draft.key === active)
@@ -41,8 +43,13 @@ export function CanvasView({ novel, drafts, tabs, active, open, close, updateDra
     return draft ? [draft] : []
   })
 
-  function discard(draft: Draft) {
-    if (!window.confirm('从画布移除这份稿件？未保存的修改会丢失。')) return
+  async function discard(draft: Draft) {
+    const result = await openDialog({
+      title: '移除稿件',
+      description: '从画布移除这份稿件？未保存的修改会丢失。',
+      action: '移除', danger: true,
+    })
+    if (result === null) return
     updateDrafts((current) => current.filter((item) => item.key !== draft.key))
     edits.remove(draft.key)
     close(draft.key)

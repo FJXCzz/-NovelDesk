@@ -247,6 +247,16 @@ class NovelApplication:
             if self._active_runs[conversation_id] == 0:
                 del self._active_runs[conversation_id]
 
+    async def rename_conversation(self, conversation_id: str, title: str) -> None:
+        """更新当前小说下的会话标题。"""
+        if self._deleting_novel or conversation_id in self._deleting_conversations:
+            raise ConversationBusyError("小说或会话正在删除，请稍后重试。")
+        updated = await self._repository.update_conversation(
+            self._novel_id, conversation_id, title=title
+        )
+        if updated is None:
+            raise ConversationNotFoundError(f"当前小说下找不到会话 {conversation_id}。")
+
     async def delete_conversation(self, conversation_id: str) -> None:
         """先清除会话检查点，再删除会话目录记录。"""
         if (

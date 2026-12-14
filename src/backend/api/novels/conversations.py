@@ -4,11 +4,12 @@ import json
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
+from typing import Annotated
 
 from anyio import CancelScope
 from fastapi import APIRouter, HTTPException, Response, status
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from starlette.types import Receive, Scope, Send
 
 from ...application.conversation_types import (
@@ -222,6 +223,38 @@ async def get_context_usage(
         return await application.get_context_usage(conversation_id)
     except ConversationNotFoundError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+class RenameConversationRequest(BaseModel):
+    """会话名称输入。"""
+
+    title: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+    ]
+
+
+@router.patch(
+    "/{conversation_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="重命名会话",
+    description="修改当前小说下指定会话的标题。",
+    responses={
+        404: {"description": "找不到当前小说下的会话。"},
+        409: {"description": "小说或会话正在删除。"},
+    },
+)
+async def rename_conversation(
+    conversation_id: str,
+    payload: RenameConversationRequest,
+    application: ApplicationDependency,
+) -> Response:
+    try:
+        await application.rename_conversation(conversation_id, payload.title)
+    except ConversationNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except ConversationBusyError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete(

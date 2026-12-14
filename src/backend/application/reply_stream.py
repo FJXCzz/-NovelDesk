@@ -262,7 +262,7 @@ async def stream_reply(
         context=context,
         # 分片用于预览，节点更新负责校对调用，工具自定义事件交付完整候选。
         stream_mode=["messages", "updates", "custom"],
-        durability="sync",
+        durability="async",
         version="v2",
     )
     try:

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, FileText, Plus, RotateCw, Settings2, Trash2 } from 'lucide-react'
 import { api } from './api'
+import { useDialog } from './Dialogs'
 import { presets, type Preset, type Profile, type ProfileCatalog, type ProfileInput, type PromptCatalog, type PromptVersion } from './types'
 import { Feedback, IconButton } from './ui'
 import { AppSettings } from './AppSettings'
@@ -50,6 +51,7 @@ export function Settings() {
 }
 
 function Models() {
+  const openDialog = useDialog()
   const client = useQueryClient()
   const query = useQuery({ queryKey: profilesKey, queryFn: () => api<ProfileCatalog>(profileEndpoint) })
   const action = useMutation({ mutationFn: runAction })
@@ -90,8 +92,11 @@ function Models() {
     })
   }
 
-  function remove(id: number, name: string) {
-    if (!confirm(`删除模型配置「${name}」？`)) return
+  async function remove(id: number, name: string) {
+    const result = await openDialog({
+      title: '删除模型配置', description: `删除「${name}」？`, action: '删除', danger: true,
+    })
+    if (result === null) return
     action.mutate(async () => {
       client.setQueryData(profilesKey, await api<ProfileCatalog>(`${profileEndpoint}/${id}`, 'DELETE'))
       setSelected(null)
@@ -232,7 +237,8 @@ function ProfileForm({ profile, busy, isNew, isDefault, save, chooseDefault, rem
         <div className="form-fields">
           {numberFields.map((item) => <label key={item.key}>{item.label}
             <input type="number" step={item.step} min={'min' in item ? item.min : undefined} value={values[item.key]}
-              onChange={(event) => setValues({ ...values, [item.key]: event.target.value })} placeholder="供应商默认" />
+              onChange={(event) => setValues({ ...values, [item.key]: event.target.value })}
+              placeholder={item.key === 'timeout' || item.key === 'max_retries' ? '留空使用客户端设置' : '供应商默认'} />
           </label>)}
         </div>
         <label>额外模型参数<textarea className="code-input" rows={4} spellCheck={false} value={extras} onChange={(event) => setExtras(event.target.value)} /></label>
@@ -257,6 +263,7 @@ function Prompts() {
 }
 
 function PromptVersions({ preset }: { preset: Preset }) {
+  const openDialog = useDialog()
   const client = useQueryClient()
   const endpoint = `/settings/prompts/${preset}`
   const key = ['prompts', preset]
@@ -291,8 +298,11 @@ function PromptVersions({ preset }: { preset: Preset }) {
     })
   }
 
-  function remove(id: string) {
-    if (!confirm(`删除提示词版本「${id}」？`)) return
+  async function remove(id: string) {
+    const result = await openDialog({
+      title: '删除提示词版本', description: `删除版本「${id}」？`, action: '删除', danger: true,
+    })
+    if (result === null) return
     action.mutate(async () => {
       client.setQueryData(key, await api<PromptCatalog>(`${endpoint}/${encodeURIComponent(id)}`, 'DELETE'))
       setSelected(null)

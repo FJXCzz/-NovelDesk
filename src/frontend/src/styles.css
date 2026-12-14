@@ -64,6 +64,23 @@ small { color: var(--muted); }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 [hidden] { display: none !important; }
 
+.app-dialog {
+  width: min(25rem, calc(100vw - 2rem));
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 20px 60px rgb(45 41 30 / 20%);
+}
+.app-dialog::backdrop { background: rgb(37 46 40 / 32%); }
+.app-dialog form { padding: 1.15rem; }
+.app-dialog h2 { margin: 0 0 .55rem; font: 700 1.2rem/1.4 var(--display); }
+.app-dialog p { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.app-dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1.1rem; }
+.app-dialog .danger { color: var(--surface); background: var(--error); border-color: var(--error); font-weight: 650; }
+.app-dialog .danger:hover:enabled { background: #7f342e; }
+
 .app-shell { height: 100%; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 .app-header {
   min-height: 62px;

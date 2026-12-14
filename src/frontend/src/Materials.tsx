@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, FilePlus2, Pencil, Paperclip, RotateCw, Trash2 } from 'lucide-react'
 import { api, novelPath } from './api'
 import { MarkdownContent } from './MarkdownContent'
+import { useDialog } from './Dialogs'
 import { kindKeys, kinds, type Attachment, type Card, type Chapter, type DraftData, type Kind, type Novel, type Resource, type Volume } from './types'
 import { cardKinds, Feedback, IconButton } from './ui'
 
@@ -33,6 +34,7 @@ function MaterialCard({ novelId, row, edit, attach, remove, focus, active }: {
   focus?: Resource | null; active: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
+  const openDialog = useDialog()
   const [failure, setFailure] = useState<unknown>(null)
   const card = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -62,8 +64,11 @@ function MaterialCard({ novelId, row, edit, attach, remove, focus, active }: {
           {attach && <IconButton label="附到聊天" onClick={() => attach({
             kind: row.kind, label: row.label, ...(row.kind === 'overview' ? {} : { resource_id: row.id }),
           })}><Paperclip size={15} /></IconButton>}
-          {row.kind !== 'overview' && row.kind !== 'prose' && <IconButton label={`删除${row.label}`} onClick={() => {
-            if (confirm(`删除「${row.label}」？`)) void remove(row).catch(setFailure)
+          {row.kind !== 'overview' && row.kind !== 'prose' && <IconButton label={`删除${row.label}`} onClick={async () => {
+            const result = await openDialog({
+              title: '删除资料', description: `删除「${row.label}」？`, action: '删除', danger: true,
+            })
+            if (result !== null) void remove(row).catch(setFailure)
           }}><Trash2 size={15} /></IconButton>}
         </div>
       </>}

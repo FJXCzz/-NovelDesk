@@ -56,8 +56,19 @@
 }
 .conversation-row > button:first-child span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .conversation-row > button:first-child svg { flex: none; }
-.conversation-row .icon-button { width: 24px; height: 28px; color: var(--muted); }
-.conversation-row .icon-button:hover { color: #9b4032; }
+.conversation-menu {
+  position: fixed;
+  z-index: 20;
+  display: grid;
+  min-width: 9rem;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.conversation-menu button { justify-content: flex-start; border-color: transparent; padding: 6px 9px; }
+.conversation-menu .delete { color: var(--error); }
 
 .chat-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); }
 .chat-head {
@@ -100,26 +111,23 @@
 .chat-empty p { margin: 0; font-size: 12px; line-height: 1.65; }
 
 .chat-log .message {
-  width: fit-content;
+  width: 100%;
   min-width: 0;
-  max-width: 95%;
-  padding: 10px 11px;
-  margin: 0 0 14px;
-  border: 1px solid var(--line);
-  border-radius: 4px 10px 10px;
-  background: var(--paper);
+  margin: 0 0 18px;
   font-size: 13px;
   line-height: 1.75;
   overflow-wrap: anywhere;
 }
 .chat-log .message:last-child { margin-bottom: 2px; }
 .chat-log .message.user {
+  width: fit-content;
+  max-width: 60%;
+  padding: 10px 13px;
   margin-inline-start: auto;
-  border-color: color-mix(in srgb, var(--pine) 17%, var(--line));
-  border-radius: 10px 4px 10px 10px;
+  border: 1px solid color-mix(in srgb, var(--pine) 17%, var(--line));
+  border-radius: 14px;
   background: color-mix(in srgb, var(--pine) 8%, var(--surface));
 }
-.message-label { margin-bottom: 3px; color: var(--pine); font-size: 11px; font-weight: 650; }
 .thinking { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
 
 .composer {
@@ -291,5 +299,5 @@
 @container (max-width: 365px) {
   .conversation-nav { padding-inline: 5px; }
   .conversation-row > button:first-child { gap: 3px; }
-  .chat-log .message { max-width: 100%; padding-inline: 7px; }
+  .chat-log .message.user { padding-inline: 8px; }
 }

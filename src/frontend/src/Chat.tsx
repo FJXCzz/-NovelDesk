@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { createPortal } from 'react-dom'
 import {
-  ArrowUp, BookOpen, LoaderCircle, MessageCircle, PanelLeft, Paperclip, Plus, Trash2, X,
+  ArrowUp, BookOpen, LoaderCircle, MessageCircle, PanelLeft, Paperclip, Pencil, Plus, Trash2, X,
 } from 'lucide-react'
 import { MarkdownContent } from './MarkdownContent'
+import { useDialog } from './Dialogs'
 import { AgentCapabilities, SavedCapabilities } from './AgentCapabilities'
 import { api, errorText, novelPath } from './api'
 import { streamChat, type ProposalEvent } from './stream'
@@ -33,6 +35,7 @@ function ContextUsageMeter({ usage }: { usage: ContextUsage }) {
 }
 
 type ModelSelection = { profile?: number; effort?: string | null }
+type MenuPosition = { item: Conversation; x: number; y: number; trigger: HTMLButtonElement }
 type Reply = { messages: Message[]; running: boolean; error?: string }
 const EMPTY_MESSAGES: Message[] = []
 const MAX_ATTACHMENTS = 12
@@ -74,6 +77,9 @@ export function Chat({
   const [replies, setReplies] = useState<Record<string, Reply>>({})
   const [errors, setErrors] = useState<Record<string, unknown>>({})
   const [deleting, setDeleting] = useState<string | null>(null)
+  const [menu, setMenu] = useState<MenuPosition | null>(null)
+  const [renaming, setRenaming] = useState(false)
+  const openDialog = useDialog()
   const [pickerOpen, setPickerOpen] = useState(false)
 
   const controllers = useRef(new Map<string, AbortController>())
@@ -306,8 +312,31 @@ export function Chat({
     }
   }
 
-  async function remove(id: string) {
-    if (deleting || controllers.current.has(id) || !confirm('删除这个会话及其聊天记录？')) return
+  async function rename(item: Conversation) {
+    const title = await openDialog({
+      title: '重命名会话', action: '保存', initialValue: item.title || presets[item.preset], maxLength: 120,
+    })
+    if (title === null || title === item.title) return
+    setRenaming(true)
+    try {
+      await api(root + '/conversations/' + item.id, 'PATCH', { title })
+      await conversations.refetch()
+    } catch (error) {
+      setErrors((old) => ({ ...old, [selectionKey(latest.current.selected)]: error }))
+    } finally {
+      setRenaming(false)
+    }
+  }
+
+  async function remove(item: Conversation) {
+    const { id } = item
+    if (deleting || controllers.current.has(id)) return
+    const result = await openDialog({
+      title: '删除会话',
+      description: `删除「${item.title || presets[item.preset]}」及其聊天记录？`,
+      action: '删除', danger: true,
+    })
+    if (result === null || controllers.current.has(id)) return
     setDeleting(id)
     try {
       await api(root + '/conversations/' + id, 'DELETE')
@@ -334,16 +363,29 @@ export function Chat({
       <div className="scroll conversation-list">
         <Feedback loading={conversations.isLoading} error={conversations.error} />
         {conversations.data?.map((item) => <div className={'conversation-row' + (item.id === selected ? ' active' : '')} key={item.id}>
-          <button type="button" onClick={() => changeConversation(item.id)} aria-current={item.id === selected ? 'true' : undefined}>
+          <button type="button" onClick={() => changeConversation(item.id)} aria-current={item.id === selected ? 'true' : undefined}
+            onContextMenu={(event) => {
+              event.preventDefault()
+              const trigger = event.currentTarget
+              const bounds = trigger.getBoundingClientRect()
+              setMenu({ item, trigger, x: event.clientX || bounds.left, y: event.clientY || bounds.bottom })
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
+              event.preventDefault()
+              const trigger = event.currentTarget
+              const bounds = trigger.getBoundingClientRect()
+              setMenu({ item, trigger, x: bounds.left, y: bounds.bottom })
+            }}>
             <MessageCircle size={14} /><span>{item.title || presets[item.preset]}</span>
             {replies[item.id]?.running && <LoaderCircle size={13} className="spin" aria-label="正在生成" />}
           </button>
-          <IconButton label="删除会话" disabled={!!deleting || !!replies[item.id]?.running} onClick={() => void remove(item.id)}>
-            <Trash2 size={13} />
-          </IconButton>
         </div>)}
       </div>
     </aside>}
+    {navigation && menu && <ConversationMenu position={menu} close={() => setMenu(null)}
+      rename={renaming || deleting === menu.item.id ? undefined : () => void rename(menu.item)}
+      remove={deleting || renaming || replies[menu.item.id]?.running ? undefined : () => void remove(menu.item)} />}
     <div className="chat-main">
       <header className="chat-head">
         <IconButton label={navigation ? '收起会话导航' : '展开会话导航'} onClick={() => setNavigation(!navigation)}><PanelLeft size={17} /></IconButton>
@@ -359,8 +401,8 @@ export function Chat({
           <h2>从一个想法开始</h2>
           <p>构思新故事、梳理大纲，或写下下一章。</p>
         </div>}
-        {messages.map((item, index) => <article key={index} className={'message ' + item.role}>
-          <div className="message-label">{item.role === 'user' ? '你' : '写作助手'}</div>
+        {messages.map((item, index) => <article key={index} className={'message ' + item.role}
+          aria-label={item.role === 'user' ? '你的消息' : '助手回复'}>
           {item.role === 'assistant'
             ? (item.text ? <MarkdownContent text={item.text} /> : locked && <span className="thinking"><LoaderCircle className="spin" size={15} />正在生成</span>)
             : <MarkdownContent text={item.text} />}
@@ -446,9 +488,13 @@ export function Chat({
               {!profile && <option value={profileId ?? ''}>选择模型</option>}
               {Object.entries(profiles.data?.profiles ?? {}).map(([id, item]) => <option key={id} value={id}>{item.name}</option>)}
             </select>
-            {!!profile?.supported_reasoning_efforts.length && <select aria-label="思考程度" disabled={locked} value={effort ?? ''}
-              onChange={(event) => updateSelection({ ...selection, effort: event.target.value || null })}>
-              <option value="">{profile.default_reasoning_effort ? '默认 · ' + profile.default_reasoning_effort : '默认思考程度'}</option>
+            {!!profile?.supported_reasoning_efforts.length && <select aria-label="思考程度" disabled={locked}
+              value={effort ?? profile.default_reasoning_effort ?? ''}
+              onChange={(event) => {
+                const value = event.target.value
+                updateSelection({ ...selection, effort: value === profile.default_reasoning_effort ? null : value || null })
+              }}>
+              {!profile.default_reasoning_effort && <option value="">未指定</option>}
               {profile.supported_reasoning_efforts.map((item) => <option key={item} value={item}>{item}</option>)}
             </select>}
             {selected && contextUsage.data && <ContextUsageMeter usage={contextUsage.data} />}
@@ -460,6 +506,59 @@ export function Chat({
       </form>
     </div>
   </div>
+}
+
+function ConversationMenu({ position, close, rename, remove }: {
+  position: MenuPosition
+  close: () => void
+  rename?: () => void
+  remove?: () => void
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const dismiss = useRef(close)
+  dismiss.current = close
+  useLayoutEffect(() => {
+    const node = ref.current!
+    const gutter = 8
+    node.style.left = Math.max(gutter, Math.min(position.x, window.innerWidth - node.offsetWidth - gutter)) + 'px'
+    node.style.top = Math.max(gutter, Math.min(position.y, window.innerHeight - node.offsetHeight - gutter)) + 'px'
+    const first = node.querySelector<HTMLButtonElement>('button:enabled')
+    if (first) first.focus()
+    else node.focus()
+  }, [position])
+
+  useEffect(() => {
+    const outside = (event: PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) dismiss.current()
+    }
+    const resize = () => dismiss.current()
+    document.addEventListener('pointerdown', outside)
+    window.addEventListener('resize', resize)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      window.removeEventListener('resize', resize)
+    }
+  }, [])
+
+  function select(action?: () => void) {
+    close()
+    position.trigger.focus()
+    action?.()
+  }
+
+  return createPortal(<div ref={ref} className="conversation-menu" role="group" aria-label="会话操作" tabIndex={-1}
+    onKeyDown={(event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        select()
+      }
+    }}
+    onBlur={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) close()
+    }}>
+    <button type="button" disabled={!rename} onClick={() => select(rename)}><Pencil size={15} />重命名</button>
+    <button type="button" className="delete" disabled={!remove} onClick={() => select(remove)}><Trash2 size={15} />删除</button>
+  </div>, document.body)
 }
 
 function AttachmentPicker({ novelId, selected, attach, close }: {

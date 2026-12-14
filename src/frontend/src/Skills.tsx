@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Save, Trash2 } from 'lucide-react'
 import { api } from './api'
+import { useDialog } from './Dialogs'
 import type { Skill, SkillInput, SkillSummary } from './types'
 import { Feedback } from './ui'
 import './capabilities.css'
@@ -10,6 +11,7 @@ const endpoint = '/settings/skills'
 const emptySkill: SkillInput = { name: '', description: '', content: '' }
 
 export function Skills() {
+  const openDialog = useDialog()
   const client = useQueryClient()
   const [selected, setSelected] = useState<number | 'new'>('new')
   const catalog = useQuery({ queryKey: ['skills'], queryFn: () => api<SkillSummary[]>(endpoint) })
@@ -57,8 +59,11 @@ export function Skills() {
         </Feedback>
         {current && <SkillForm key={selected + ':' + ('updated_at' in current ? current.updated_at : '')}
           value={current} busy={action.isPending} save={(input) => action.mutate(input)}
-          remove={selected !== 'new' ? () => {
-            if (confirm('删除 Skill「' + current.name + '」？')) action.mutate(null)
+          remove={selected !== 'new' ? async () => {
+            const result = await openDialog({
+              title: '删除 Skill', description: '删除「' + current.name + '」？', action: '删除', danger: true,
+            })
+            if (result !== null) action.mutate(null)
           } : undefined} />}
       </div>
     </div>
