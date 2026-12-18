@@ -96,9 +96,9 @@ class AttachmentBuilder:
         references: list[AttachmentReference] = []
         blocks: list[str] = []
         chars = 0
-        for attachment in attachments:
+        for number, attachment in enumerate(attachments, start=1):
             label, content = await self._resolve(novel_id, attachment)
-            block = f"## {label}\n{content}"
+            block = f"## 引用 {number} · {label}\n{content}"
             # 标题和段落间的两个换行也占用字符预算。
             chars += len(block) + (2 if blocks else 0)
             if chars > MAX_ATTACHMENT_CHARS:

@@ -52,8 +52,9 @@ function attachmentKey(item: Attachment) {
   return item.kind + ':' + (item.resource_id ?? '')
 }
 
-function attachmentLabel(item: Attachment) {
-  return item.label ?? (item.kind === 'chat_quote' ? '聊天引用' : kinds[item.kind])
+function attachmentLabel(item: Attachment, index: number) {
+  const label = item.label ?? (item.kind === 'chat_quote' ? '聊天引用' : kinds[item.kind])
+  return `引用 ${index + 1} · ${label}`
 }
 
 function readChatQuote(log: HTMLElement, thread: string): ChatQuote | null {
@@ -226,7 +227,8 @@ export function Chat({
   function addQuote(item: ChatQuote) {
     if (item.thread !== selected || attachments.length >= MAX_ATTACHMENTS) return
     const attachment: Attachment = { kind: 'chat_quote', content: item.content, label: item.label }
-    if ([...item.content].length + item.label.length + 4 > MAX_ATTACHMENT_CHARS) {
+    const block = `## ${attachmentLabel(attachment, attachments.length)}\n${item.content}`
+    if ([...block].length > MAX_ATTACHMENT_CHARS) {
       setErrors((old) => ({ ...old, [key]: new Error('引用文字太长，请缩短选区。') }))
       return
     }
@@ -483,9 +485,9 @@ export function Chat({
             : <MarkdownContent text={item.text} />}
           {!!item.attachments?.length && <div className="chips">{item.attachments.map((attachment, i) =>
             attachment.kind === 'chat_quote'
-              ? <span key={i} className="chat-chip"><Paperclip size={12} />{attachmentLabel(attachment)}</span>
+              ? <span key={i} className="chat-chip"><Paperclip size={12} />{attachmentLabel(attachment, i)}</span>
               : <button type="button" key={i} className="chat-chip" onClick={() => openAttachment(attachment)}>
-                <Paperclip size={12} />{attachmentLabel(attachment)}
+                <Paperclip size={12} />{attachmentLabel(attachment, i)}
               </button>)}</div>}
         </article>)}
       </div>
@@ -543,9 +545,9 @@ export function Chat({
         </div>}
         {selected && row?.agent_config && <SavedCapabilities value={row.agent_config} tools={availableTools} skills={availableSkills} />}
         {!!attachments.length && <div className="chips composer-attachments">{attachments.map((item, index) =>
-          <button className="chat-chip" type="button" key={index} aria-label={'移除引用 ' + attachmentLabel(item)}
+          <button className="chat-chip" type="button" key={index} aria-label={'移除' + attachmentLabel(item, index)}
             onClick={() => setAttachments(attachments.filter((_, i) => i !== index))}>
-            {attachmentLabel(item)}<X size={13} />
+            {attachmentLabel(item, index)}<X size={13} />
           </button>)}</div>}
         <div className="composer-box">
           <div className={'composer-editor' + (composerExpanded ? ' expanded' : '')}>
