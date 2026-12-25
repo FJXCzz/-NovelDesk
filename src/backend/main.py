@@ -23,13 +23,11 @@ from .application.settings.model_profiles import ModelProfiles
 from .application.settings.prompts import PromptSettings
 from .storage.database import create_db_engine, create_session_factory, init_db
 from .storage.novel.repository import NovelRepository
-from .storage.settings.repository import (
-    AppSettingsRepository,
-    ModelProfileRepository,
-    PromptVersionRepository,
-    SkillRepository,
-)
+from .storage.settings.app_settings import AppSettingsRepository
+from .storage.settings.model_profiles import ModelProfileRepository
+from .storage.settings.prompts import PromptVersionRepository
 from .storage.settings.seed import seed_default_prompts
+from .storage.settings.skills import SkillRepository
 
 
 def create_app(data_dir: str | Path = "data") -> FastAPI:

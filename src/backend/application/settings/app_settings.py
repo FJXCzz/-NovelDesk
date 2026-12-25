@@ -4,7 +4,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ...storage.settings.repository import AppSettingsRepository
+from ...storage.settings.app_settings import AppSettingsRepository
 
 # 这个范围内的整数在浏览器和 Python 之间传递时保持精确。
 _MAX_SAFE_INTEGER = 2**53 - 1

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, StringConstraints
 from sqlalchemy.exc import IntegrityError
 
-from ...storage.settings.repository import SkillRepository
+from ...storage.settings.skills import SkillRepository
 
 router = APIRouter(prefix="/skills", tags=["Skills"])
 type NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]

@@ -13,3 +13,6 @@
 `get_profile(id)` 读取指定配置，省略 ID 就查询全局默认，返回数据库 ID、经过校验的后端配置和保存的 Key。`resolve(effort)` 按会话覆盖或配置默认值生成 `LLMConfig`，将有效思考程度放进额外模型参数，并将保存的 Key 交给模型。设置页的读取结果只包含 `has_api_key`。会话目录只写入配置 ID 和显式思考程度。设置页更新配置后，下次发送按同一 ID 读取新值。
 
 `PromptSettings.default_content()` 以预设 ID 查询默认提示词行，取出正文。设置页使用的版本目录由各行临时聚合。应用层将默认正文和所选 Skill 交给上下文模块拼装。详见 [首轮系统提示词](../../context/README.md#首轮系统提示词)。默认版本和 Skill 目录调整用于新会话，原会话保存的系统消息随检查点恢复。
+
+
+模型配置服务决定省略密钥时保留旧值、显式传 null 时清除。配置 JSON 的拆装由 storage/settings/model_profiles.py 负责。

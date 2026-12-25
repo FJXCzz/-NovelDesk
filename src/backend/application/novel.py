@@ -27,7 +27,7 @@ from ..core.runtime_context import AgentRuntimeContext
 from ..core.tools.registry import select_tools
 from ..storage.novel.models import Conversation
 from ..storage.novel.repository import NovelRepository
-from ..storage.settings.repository import SkillRepository
+from ..storage.settings.skills import SkillRepository
 from .conversation_types import (
     AgentConfig,
     ChatEvent,

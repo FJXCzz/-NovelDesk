@@ -26,3 +26,8 @@ SQLite 部分唯一索引保证全局最多一套默认模型、每个预设最�
 `list_skills(skill_ids=None)` 查询 Skill 摘要。省略 ID 列表时返回全部；传入 ID 列表时只查询指定 ID，供首次聊天组装系统提示词；传入空列表时直接返回空结果。会话选择的 Skill ID 保存在会话目录的 `agent_config` 中。删除 Skill 后，新会话的可选目录会去掉该项，已有会话再次加载该 ID 时工具会返回不可用提示。
 
 全局模型的会话引用存放在会话目录的 JSON 字段中。应用层在单 worker 内协调「检查并删除模型配置」与「为会话选择并保存配置 ID」。模型生成开始前会释放这把锁。
+
+
+## 仓储分工
+
+app_settings.py 管理上下文设置，skills.py 管理技能，prompts.py 管理提示词版本，model_profiles.py 管理模型配置。读取配置时仓储把密钥从 JSON 中拆出，写入时才合并。SecretStr 仅遮蔽打印内容，数据库仍保存明文。

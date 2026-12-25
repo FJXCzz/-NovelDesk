@@ -23,10 +23,8 @@ from src.backend.storage.database import (
     init_db,
 )
 from src.backend.storage.novel.repository import NovelRepository
-from src.backend.storage.settings.repository import (
-    ModelProfileRepository,
-    PromptVersionRepository,
-)
+from src.backend.storage.settings.model_profiles import ModelProfileRepository
+from src.backend.storage.settings.prompts import PromptVersionRepository
 from src.backend.storage.settings.seed import seed_default_prompts
 
 

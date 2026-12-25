@@ -4,7 +4,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ...storage.settings.repository import PromptVersionRepository
+from ...storage.settings.prompts import PromptVersionRepository
 from ..presets import PRESETS
 from . import SettingsConflictError, SettingsItemNotFoundError
 

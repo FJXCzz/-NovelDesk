@@ -17,8 +17,7 @@ from pydantic import (
 
 from ...core.llm.config import LLMConfig
 from ...storage.novel.repository import NovelRepository
-from ...storage.settings.models import ModelProfileRow
-from ...storage.settings.repository import ModelProfileRepository
+from ...storage.settings.model_profiles import ModelProfileRepository
 from . import SettingsConflictError, SettingsItemNotFoundError
 
 type ProfileId = PositiveInt
@@ -112,25 +111,6 @@ class ModelProfileSummary(ModelProfile):
     has_api_key: bool
 
 
-def _public_profile_fields(row: ModelProfileRow) -> dict[str, object]:
-    return {
-        "name": row.name,
-        "config": {key: value for key, value in row.config.items() if key != "api_key"},
-        "supported_reasoning_efforts": row.supported_reasoning_efforts,
-        "default_reasoning_effort": row.default_reasoning_effort,
-    }
-
-
-def _storage_values(
-    profile: ModelProfileInput, api_key: SecretStr | None
-) -> dict[str, object]:
-    values = profile.model_dump(mode="json", exclude={"api_key"})
-    # 这是写入 SQLite 的配置，保留模型供应商实际需要的原始 Key。
-    if api_key is not None:
-        values["config"]["api_key"] = api_key.get_secret_value()
-    return values
-
-
 class ModelProfileCatalog(BaseModel):
     """供设置页使用的模型列表及默认选择。"""
 
@@ -155,8 +135,8 @@ class ModelProfiles:
             default_profile_id=next((row.id for row in rows if row.is_default), None),
             profiles={
                 row.id: ModelProfileSummary(
-                    **_public_profile_fields(row),
-                    has_api_key=bool(row.config.get("api_key")),
+                    **row.fields,
+                    has_api_key=bool(row.api_key),
                 )
                 for row in rows
             },
@@ -174,9 +154,7 @@ class ModelProfiles:
             row = await self._repository.get(profile_id)
             if row is None:
                 raise SettingsItemNotFoundError(f"找不到模型配置「{profile_id}」。")
-        return row.id, ModelProfileInput(
-            **_public_profile_fields(row), api_key=row.config.get("api_key")
-        )
+        return row.id, ModelProfileInput(**row.fields, api_key=row.api_key)
 
     async def load_default_llm_config(self) -> LLMConfig:
         """读取当前全局默认项并解析它的运行配置。"""
@@ -190,7 +168,9 @@ class ModelProfiles:
             yield
 
     async def create_profile(self, profile: ModelProfileInput) -> int:
-        return await self._repository.create(_storage_values(profile, profile.api_key))
+        return await self._repository.create(
+            profile.model_dump(exclude={"api_key"}), api_key=profile.api_key
+        )
 
     async def save_profile(
         self, profile_id: int, profile: ModelProfileInput
@@ -203,7 +183,7 @@ class ModelProfiles:
                 _, previous = await self.get_profile(profile_id)
                 key = previous.api_key
             if not await self._repository.update(
-                profile_id, _storage_values(profile, key)
+                profile_id, profile.model_dump(exclude={"api_key"}), api_key=key
             ):
                 raise SettingsItemNotFoundError(f"找不到模型配置「{profile_id}」。")
         return await self.get()

@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from ..storage.novel.repository import NovelRepository
-from ..storage.settings.repository import SkillRepository
+from ..storage.settings.skills import SkillRepository
 
 
 @dataclass(frozen=True)
