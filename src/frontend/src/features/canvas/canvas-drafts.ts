@@ -190,3 +190,6 @@ export function draftAttachment(draft: Draft, data: DraftData, selectedText?: st
     content,
   }
 }
+
+export type EditHistory = ReturnType<typeof useDraftEdits>
+export const stateLabel = { streaming: '生成中', ready: '待保存', failed: '生成中断', saved: '已保存' }
