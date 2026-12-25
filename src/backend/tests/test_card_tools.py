@@ -5,7 +5,7 @@ from unittest import IsolatedAsyncioTestCase
 
 from pydantic import ValidationError
 
-from src.backend.application.reply_stream import _Proposal
+from src.backend.application.conversations.proposal_stream import _Proposal
 from src.backend.core.tools.proposals import (
     CardProposal,
     CardStateProposal,

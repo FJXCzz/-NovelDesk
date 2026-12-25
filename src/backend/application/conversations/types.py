@@ -4,8 +4,8 @@ from typing import Any, Literal, NotRequired, TypedDict
 
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, field_validator
 
-from ..context.attachments import AttachmentReference
-from ..core.tools.proposals import ProposalKind
+from ...context.attachments import AttachmentReference
+from ...core.tools.proposals import ProposalKind
 
 
 class AgentConfig(BaseModel):

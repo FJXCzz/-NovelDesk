@@ -6,8 +6,8 @@ from langchain_core.language_models.fake_chat_models import FakeMessagesListChat
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
-from src.backend.application.reply_stream import stream_reply
-from src.backend.application.tool_records import ToolHistory
+from src.backend.application.conversations.reply_stream import stream_reply
+from src.backend.application.conversations.tool_records import ToolHistory
 from src.backend.core.runners.react_loop.factory import create_writing_agent
 from src.backend.core.runtime_context import AgentRuntimeContext
 from src.backend.core.tools.skills import load_skill

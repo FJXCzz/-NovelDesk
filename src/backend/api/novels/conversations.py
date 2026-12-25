@@ -12,7 +12,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from starlette.types import Receive, Scope, Send
 
-from ...application.conversation_types import (
+from ...application.conversations.types import (
     AgentConfig,
     ChatEvent,
     ContextUsage,

@@ -5,7 +5,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field
 
 from ...storage.settings.prompts import PromptVersionRepository
-from ..presets import PRESETS
+from ..conversations.presets import PRESETS
 from . import SettingsConflictError, SettingsItemNotFoundError
 
 type VersionId = Annotated[

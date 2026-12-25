@@ -1,10 +1,10 @@
 # 应用层
 
-`NovelApplication` 绑定一本小说，负责校验会话归属、准备首轮提示词和小说资料、组织 Agent 流式回复、列出会话和查询历史。`presets.py` 定义三种写作预设，`conversation_types.py` 定义聊天消息和事件结构。
+`NovelApplication` 绑定一本小说，负责校验会话归属、准备首轮提示词和小说资料、组织 Agent 流式回复、列出会话和查询历史。`conversations/presets.py` 定义三种写作预设，`conversations/types.py` 定义聊天消息和事件结构。
 
 ## 聊天与候选流
 
-首次发送根据 `AgentConfig` 注册用户勾选的业务工具和 Skill 读取能力，续聊按会话保存的配置重新创建 Agent。应用层创建本次运行的 `AgentRuntimeContext`，再调用 `reply_stream.py`。模型可为新章纲填写所属卷序，工具在当前小说中解析正式卷 ID。附带资料由模型请求中间件临时加入输入。
+首次发送根据 `AgentConfig` 注册用户勾选的业务工具和 Skill 读取能力，续聊按会话保存的配置重新创建 Agent。应用层创建本次运行的 `AgentRuntimeContext`，再调用 `conversations/reply_stream.py`。模型可为新章纲填写所属卷序，工具在当前小说中解析正式卷 ID。附带资料由模型请求中间件临时加入输入。
 
 续聊可带 `attachments`。`send_message()` 用 `AttachmentBuilder` 读取并校验所选资料，把发送时的原文、名称及定位信息写进用户消息的 `additional_kwargs`。引用与原始用户文字一起进入检查点。`get_history()` 读取这些引用供前端展示。首次发送按预设和请求中的字符预算准备资料，省略预算时使用上下文模块的默认值。
 
@@ -16,7 +16,7 @@
 
 ## 会话级工具与 Skills
 
-`conversation_types.py` 的 `AgentConfig` 保存两个列表。两个列表默认均为空。前端新会话默认勾选全部业务工具、Skills 默认不勾选；首次发送将实际选中的列表交给后端。
+`conversations/types.py` 的 `AgentConfig` 保存两个列表。两个列表默认均为空。前端新会话默认勾选全部业务工具、Skills 默认不勾选；首次发送将实际选中的列表交给后端。
 
 1. `start_conversation()` 使用 `list_skills(skill_ids)` 查询所选 Skill 摘要并校验 ID 都存在，取出 ID、名称和简介，读取默认提示词正文，再调用上下文模块的 `build_system_prompt()` 生成首轮系统消息。
 2. `_create_agent()` 通过工具注册表按名称取出工具，选择了任一 Skill 时自动添加 `load_skill`。
@@ -45,10 +45,10 @@
 
 ## 候选如何从片段变成完整稿
 
-`reply_stream.py` 在一次回复中维护工具调用 ID、单次模型响应的分片索引和前端候选 ID 之间的关系。流到工具名时可以先发 `start`。参数积累到能解析出新增文字时发 `delta`，设定卡则等单项足够完整再发预览。模型节点的完整结果会补齐调用 ID，并且为未提供分片的调用补发 `start`。工具发来的 `custom` 数据给出最终的 `ready` 或 `failed`。参数验证异常、工具错误回执或结束时仍悬空的候选会收尾成失败事件，已完成的候选保留。
+`conversations/reply_stream.py` 委托 proposal_stream.py 在一次回复中维护工具调用 ID、单次模型响应的分片索引和前端候选 ID 之间的关系。流到工具名时可以先发 `start`。参数积累到能解析出新增文字时发 `delta`，设定卡则等单项足够完整再发预览。模型节点的完整结果会补齐调用 ID，并且为未提供分片的调用补发 `start`。工具发来的 `custom` 数据给出最终的 `ready` 或 `failed`。参数验证异常、工具错误回执或结束时仍悬空的候选会收尾成失败事件，已完成的候选保留。
 
 
 设定卡的两个工具共享 setting_card 事件。delta 按项预览基础资料或原名和状态，ready 用数据库补齐后的完整候选替换预览。
 
 
-tool_records.py 把模型的工具调用与 ToolMessage 按 call_id 配对。实时阶段通过 tool_call 推送，历史在调用出现处插入记录，乱序结果按 ID 回填，无回执显示未完成。
+conversations/tool_records.py 把模型的工具调用与 ToolMessage 按 call_id 配对。实时阶段通过 tool_call 推送，历史在调用出现处插入记录，乱序结果按 ID 回填，无回执显示未完成。

@@ -3,7 +3,7 @@
 from collections.abc import AsyncGenerator, Generator, Sequence
 from contextlib import aclosing, contextmanager
 
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.checkpoint.base import BaseCheckpointSaver, CheckpointTuple
 from langgraph.graph.state import CompiledStateGraph
 
@@ -28,20 +28,19 @@ from ..core.tools.registry import select_tools
 from ..storage.novel.models import Conversation
 from ..storage.novel.repository import NovelRepository
 from ..storage.settings.skills import SkillRepository
-from .conversation_types import (
+from .conversations.history import build_chat_history
+from .conversations.presets import PRESETS, WritingPreset
+from .conversations.reply_stream import stream_reply
+from .conversations.types import (
     AgentConfig,
     ChatEvent,
-    ChatMessage,
     ContextUsage,
     HistoryEntry,
 )
-from .presets import PRESETS, WritingPreset
-from .reply_stream import stream_reply
 from .rewrites import SelectionRewriteResult, rewrite_selection
 from .settings.app_settings import AppSettingsService
 from .settings.model_profiles import ModelProfiles
 from .settings.prompts import PromptSettings
-from .tool_records import ToolHistory
 
 
 class NovelNotFoundError(LookupError):
@@ -358,23 +357,7 @@ class NovelApplication:
         if saved is None:
             return []
         messages = saved.checkpoint["channel_values"].get("messages", [])
-        tools = ToolHistory()
-        history: list[HistoryEntry] = []
-        # 开头两条供模型使用，聊天区从用户首次输入开始展示。
-        for message in messages[2:]:
-            if isinstance(message, HumanMessage):
-                entry: ChatMessage = {"role": "user", "text": message.text}
-                references = message.additional_kwargs.get(ATTACHMENT_METADATA_KEY)
-                if isinstance(references, list) and references:
-                    entry["attachments"] = references
-                history.append(entry)
-            elif isinstance(message, AIMessage):
-                if message.text:
-                    history.append({"role": "assistant", "text": message.text})
-                history.extend(tools.start(message))
-            elif isinstance(message, ToolMessage):
-                tools.finish(message)
-        return history
+        return build_chat_history(messages)
 
     async def rewrite_selection(
         self,

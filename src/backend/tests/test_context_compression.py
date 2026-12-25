@@ -8,7 +8,7 @@ from langchain_core.messages.utils import count_tokens_approximately
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import Field
 
-from src.backend.application.reply_stream import stream_reply
+from src.backend.application.conversations.reply_stream import stream_reply
 from src.backend.context.compression import build_model_messages, plan_compression
 from src.backend.core.runners.react_loop.factory import create_writing_agent
 from src.backend.core.runners.react_loop.messages import (

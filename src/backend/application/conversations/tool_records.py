@@ -2,7 +2,7 @@
 
 from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
 
-from .conversation_types import ToolEvent, ToolRecord
+from .types import ToolEvent, ToolRecord
 
 
 def call_events(message: AIMessage) -> list[ToolEvent]:
