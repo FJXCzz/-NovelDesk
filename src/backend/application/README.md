@@ -49,3 +49,6 @@
 
 
 设定卡的两个工具共享 setting_card 事件。delta 按项预览基础资料或原名和状态，ready 用数据库补齐后的完整候选替换预览。
+
+
+tool_records.py 把模型的工具调用与 ToolMessage 按 call_id 配对。实时阶段通过 tool_call 推送，历史在调用出现处插入记录，乱序结果按 ID 回填，无回执显示未完成。

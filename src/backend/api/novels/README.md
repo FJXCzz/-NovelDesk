@@ -185,3 +185,10 @@ data: {"type":"canvas_proposal","phase":"ready","proposal_id":"p1","kind":"chapt
 
 
 设定卡 POST 可传 default_load，默认 false。PATCH 省略该字段时保留原值。两种卡片工具共用 setting_card，状态预览只含 name 和 current_state，ready 含整卡与目标 card_id（新卡除外）。
+
+
+## 工具调用记录
+
+SSE 的 tool_call 事件含 call_id、name 和 phase。可选的 generating 表示开始生成参数，start 带完整 args，completed 或 failed 带 result。加载成功还含 skill_name。参数无法解析时可直接 failed。画布仍走 canvas_proposal，回执成功仅表示已提交候选。
+
+历史列表新增 role=tool，含 call_id、name、status 以及可用的 args、result、skill_name。status 为 completed、failed 或 interrupted（尚无结果）。旧记录可能只有 Skill ID，旧工具返回普通错误文本时没有结构化失败标记。

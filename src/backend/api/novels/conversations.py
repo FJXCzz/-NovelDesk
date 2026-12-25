@@ -15,8 +15,8 @@ from starlette.types import Receive, Scope, Send
 from ...application.conversation_types import (
     AgentConfig,
     ChatEvent,
-    ChatMessage,
     ContextUsage,
+    HistoryEntry,
 )
 from ...application.novel import (
     ConversationBusyError,
@@ -193,7 +193,7 @@ async def send_message(
 @router.get(
     "/{conversation_id}/messages",
     summary="读取聊天历史",
-    description="读取会话已保存的用户消息、引用快照和助手文本。尚无检查点时返回空列表。",
+    description="读取会话已保存的用户消息、引用快照、工具调用记录和助手文本。尚无检查点时返回空列表。",
     response_description="按会话顺序排列的聊天消息。",
     responses={
         404: {"description": "找不到当前小说下的会话。"},
@@ -201,7 +201,7 @@ async def send_message(
 )
 async def get_history(
     conversation_id: str, application: ApplicationDependency
-) -> list[ChatMessage]:
+) -> list[HistoryEntry]:
     """返回聊天区可以展示的历史消息。"""
     try:
         return await application.get_history(conversation_id)

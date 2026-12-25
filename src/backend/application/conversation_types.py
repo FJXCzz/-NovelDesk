@@ -42,6 +42,27 @@ class ChatMessage(TypedDict):
     attachments: NotRequired[list[AttachmentReference]]
 
 
+class ToolFields(TypedDict):
+    call_id: str
+    name: str
+    args: NotRequired[dict[str, Any]]
+    result: NotRequired[str]
+    skill_name: NotRequired[str]
+
+
+class ToolEvent(ToolFields):
+    type: Literal["tool_call"]
+    phase: Literal["generating", "start", "completed", "failed"]
+
+
+class ToolRecord(ToolFields):
+    role: Literal["tool"]
+    status: Literal["completed", "failed", "interrupted"]
+
+
+type HistoryEntry = ChatMessage | ToolRecord
+
+
 class ContextUsage(TypedDict):
     """已保存会话的输入用量估算和压缩阈值。"""
 
@@ -65,4 +86,6 @@ class ProposalEvent(TypedDict):
     message: NotRequired[str]
 
 
-type ChatEvent = ConversationEvent | TextEvent | DoneEvent | ErrorEvent | ProposalEvent
+type ChatEvent = (
+    ConversationEvent | TextEvent | DoneEvent | ErrorEvent | ProposalEvent | ToolEvent
+)

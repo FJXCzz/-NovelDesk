@@ -3,7 +3,7 @@
 from collections.abc import AsyncGenerator, Generator, Sequence
 from contextlib import aclosing, contextmanager
 
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langgraph.checkpoint.base import BaseCheckpointSaver, CheckpointTuple
 from langgraph.graph.state import CompiledStateGraph
 
@@ -28,13 +28,20 @@ from ..core.tools.registry import select_tools
 from ..storage.novel.models import Conversation
 from ..storage.novel.repository import NovelRepository
 from ..storage.settings.repository import SkillRepository
-from .conversation_types import AgentConfig, ChatEvent, ChatMessage, ContextUsage
+from .conversation_types import (
+    AgentConfig,
+    ChatEvent,
+    ChatMessage,
+    ContextUsage,
+    HistoryEntry,
+)
 from .presets import PRESETS, WritingPreset
 from .reply_stream import stream_reply
 from .rewrites import SelectionRewriteResult, rewrite_selection
 from .settings.app_settings import AppSettingsService
 from .settings.model_profiles import ModelProfiles
 from .settings.prompts import PromptSettings
+from .tool_records import ToolHistory
 
 
 class NovelNotFoundError(LookupError):
@@ -339,13 +346,14 @@ class NovelApplication:
             "compression_trigger_tokens": settings.compression_trigger_tokens,
         }
 
-    async def get_history(self, conversation_id: str) -> list[ChatMessage]:
-        """读回供聊天区展示的用户与助手消息。"""
+    async def get_history(self, conversation_id: str) -> list[HistoryEntry]:
+        """读回供聊天区展示的用户、助手与工具记录。"""
         _, saved = await self._read_conversation_checkpoint(conversation_id)
         if saved is None:
             return []
         messages = saved.checkpoint["channel_values"].get("messages", [])
-        history: list[ChatMessage] = []
+        tools = ToolHistory()
+        history: list[HistoryEntry] = []
         # 开头两条供模型使用，聊天区从用户首次输入开始展示。
         for message in messages[2:]:
             if isinstance(message, HumanMessage):
@@ -354,8 +362,12 @@ class NovelApplication:
                 if isinstance(references, list) and references:
                     entry["attachments"] = references
                 history.append(entry)
-            elif isinstance(message, AIMessage) and message.text:
-                history.append({"role": "assistant", "text": message.text})
+            elif isinstance(message, AIMessage):
+                if message.text:
+                    history.append({"role": "assistant", "text": message.text})
+                history.extend(tools.start(message))
+            elif isinstance(message, ToolMessage):
+                tools.finish(message)
         return history
 
     async def rewrite_selection(

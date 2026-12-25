@@ -14,6 +14,7 @@ from pydantic_core import from_json
 from ..core.runtime_context import AgentRuntimeContext
 from ..core.tools.proposals import PROPOSAL_KINDS, ProposalKind
 from .conversation_types import ChatEvent
+from .tool_records import call_events, generating_events, result_event
 
 _TEXT_FIELDS = {
     "prose": "content",
@@ -267,6 +268,7 @@ async def stream_reply(
     """复用同一条应用事件流发送助手文字与候选稿。"""
     yield {"type": "conversation", "conversation_id": conversation_id}
     proposals = _ProposalStream()
+    generating: set[str] = set()
     stream = agent.astream(
         {"messages": messages},
         config={"configurable": {"thread_id": conversation_id}},
@@ -285,6 +287,8 @@ async def stream_reply(
                         if message.text:
                             yield {"type": "text", "text": message.text}
                         if isinstance(message, AIMessageChunk):
+                            for event in generating_events(message, generating):
+                                yield event
                             for event in proposals.chunks(message):
                                 yield event
                 elif part["type"] == "custom" and isinstance(part["data"], dict):
@@ -296,9 +300,13 @@ async def stream_reply(
                             continue
                         for message in update.get("messages") or []:
                             if node == "model" and isinstance(message, AIMessage):
+                                generating.clear()
+                                for event in call_events(message):
+                                    yield event
                                 for event in proposals.model_result(message):
                                     yield event
                             elif node == "tools" and isinstance(message, ToolMessage):
+                                yield result_event(message)
                                 for event in proposals.tool_result(message):
                                     yield event
     except Exception:
