@@ -11,7 +11,7 @@ export const kindKeys = Object.keys(kinds) as Kind[]
 export const presets = { brainstorm: '新书构思', outline: '大纲与设定', prose: '正文写作' } as const
 export type Preset = keyof typeof presets
 export type Novel = { id: number; title: string; overview: string; updated_at: string }
-export type Card = { id: number; kind: string; name: string; description: string; current_state: Record<string, string> }
+export type Card = { id: number; kind: string; name: string; description: string; default_load: boolean; current_state: Record<string, string> }
 export type Volume = { id: number; position: number; title: string; outline: string }
 export type Chapter = { id: number; position: number; volume_id: number | null; title: string }
 export type AgentConfig = { tool_names: string[]; skill_ids: number[] }
@@ -37,7 +37,7 @@ export type PromptCatalog = { versions: Record<string, PromptVersion>; default_v
 export type Resource = { kind: Kind; id: number; label: string }
 export type DraftData = {
   title?: string; position?: number; overview?: string; content?: string; outline?: string
-  kind?: string; name?: string; description?: string; current_state?: Record<string, string>
+  kind?: string; name?: string; description?: string; default_load?: boolean; current_state?: Record<string, string>
 }
 export type Target = { novel_id?: number; card_id?: number; chapter_id?: number; volume_id?: number }
 export type Draft = {

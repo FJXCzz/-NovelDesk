@@ -99,7 +99,7 @@ export function Chat({
   const [texts, setTexts] = useState<Record<string, string>>({})
   const [preset, setPreset] = useState<Preset>('brainstorm')
   const [chapter, setChapter] = useState('')
-  const [cardIds, setCardIds] = useState<number[]>([])
+  const [manualCards, setCardIds] = useState<number[] | null>(null)
   const [capabilities, setCapabilities] = useState<AgentConfig | null>(null)
   const [budget, setBudget] = useState(100000)
   const [recent, setRecent] = useState(10000)
@@ -155,6 +155,8 @@ export function Chat({
     queryKey: [...novelsKey, 'cards'], queryFn: () => api<Card[]>(root + '/setting-cards'),
     enabled: !selected && preset !== 'brainstorm',
   })
+  // null 跟随默认选择，空数组表示用户明确清空。
+  const cardIds = manualCards ?? (cards.data ?? []).filter((card) => card.default_load).map((card) => card.id)
   const chapters = useQuery({
     queryKey: [...novelsKey, 'chapters'], queryFn: () => api<Chapter[]>(root + '/chapters'),
     enabled: !selected && preset === 'prose',
@@ -175,7 +177,7 @@ export function Chat({
     skill_ids: (capabilities?.skill_ids ?? []).filter((id) => availableSkills.some((item) => item.id === id)),
   }
   const catalogReady = tools.isSuccess && skills.isSuccess
-  const canSubmit = !locked && (selected ? (!!reply || history.isSuccess) : catalogReady) && !!text.trim()
+  const canSubmit = !locked && (selected ? (!!reply || history.isSuccess) : catalogReady && (preset === 'brainstorm' || !!cards.data)) && !!text.trim()
 
   useEffect(() => {
     mounted.current = true
@@ -200,6 +202,7 @@ export function Chat({
     setQuote(null)
     setAttachments([])
     setPickerOpen(false)
+    if (!id) setCardIds(null)
     select(id)
   }
 
@@ -318,6 +321,7 @@ export function Chat({
           })
           if (latest.current.selected === null) {
             latest.current = { ...latest.current, selected: realId }
+            setCardIds(null)
             select(realId)
           }
           void conversations.refetch()
@@ -529,8 +533,8 @@ export function Chat({
               {cards.data?.map((card) => <label key={card.id}>
                 <input type="checkbox" disabled={locked} checked={cardIds.includes(card.id)} onChange={(event) => {
                   const checked = event.target.checked
-                  setCardIds((ids) => checked ? [...ids, card.id] : ids.filter((id) => id !== card.id))
-                }} />{card.name}
+                  setCardIds(checked ? [...cardIds, card.id] : cardIds.filter((id) => id !== card.id))
+                }} />{card.name}{card.default_load && ' · 默认加载'}
               </label>)}
             </div>
             <div className="budget-fields">

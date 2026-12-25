@@ -300,6 +300,8 @@ function DraftEditor({ novel, draft, edits, updateDrafts, discard, attach }: {
           {Object.entries(cardKinds).map(([key, title]) => <option key={key} value={key}>{title}</option>)}
         </select></label>
         <label>名称<input required value={data.name ?? ''} disabled={saving} onChange={(event) => edits.change(draft, { name: event.target.value })} /></label>
+        <label>默认加载<input type="checkbox" checked={data.default_load ?? false} disabled={saving}
+          onChange={(event) => edits.change(draft, { default_load: event.target.checked })} /></label>
         {canChooseCard && !!cards.data?.length && <label>保存到<select value={targetCard} disabled={saving} onChange={(event) => edits.chooseTarget(draft.key, { card: event.target.value })}>
           <option value="">新建设定卡</option>
           {cards.data.map((card) => <option key={card.id} value={card.id}>{card.name + ' · ' + (cardKinds[card.kind] ?? card.kind)}</option>)}

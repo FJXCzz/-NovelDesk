@@ -78,6 +78,7 @@ class NovelRepository:
         kind: str,
         name: str,
         description: str = "",
+        default_load: bool = False,
         current_state: dict[str, str] | None = None,
     ) -> SettingCard:
         """在指定小说下创建设定卡。"""
@@ -87,6 +88,7 @@ class NovelRepository:
                 kind=kind,
                 name=name,
                 description=description,
+                default_load=default_load,
                 current_state=dict(current_state) if current_state is not None else {},
             )
         )
@@ -136,6 +138,7 @@ class NovelRepository:
         kind: str | None = None,
         name: str | None = None,
         description: str | None = None,
+        default_load: bool | None = None,
         current_state: dict[str, str] | None = None,
     ) -> SettingCard | None:
         """修改指定设定卡，传入的当前状态会替换原有字典。"""
@@ -143,6 +146,7 @@ class NovelRepository:
             "kind": kind,
             "name": name,
             "description": description,
+            "default_load": default_load,
             "current_state": dict(current_state) if current_state is not None else None,
         }
         return await self._update(

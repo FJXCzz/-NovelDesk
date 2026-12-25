@@ -108,7 +108,7 @@ function MaterialList({ novel, kind, edit, create, attach, remove, focus, active
       const root = novelPath(novel.id)
       if (kind === 'overview') return (await api<Novel>(root)) ? [{ id: novel.id, kind, label: '故事概况' }] : []
       if (kind === 'setting_card') return (await api<Card[]>(root + '/setting-cards')).map((row) =>
-        ({ id: row.id, kind, label: row.name, note: cardKinds[row.kind] ?? row.kind }))
+        ({ id: row.id, kind, label: row.name, note: (cardKinds[row.kind] ?? row.kind) + (row.default_load ? ' · 默认加载' : '') }))
       if (kind === 'volume_outline') return (await api<Volume[]>(root + '/volumes')).map((row) =>
         ({ id: row.id, kind, position: row.position, title: row.title, label: `第 ${row.position} 卷 · ${row.title || '未命名'}` }))
       return (await api<Chapter[]>(root + '/chapters')).map((row) =>

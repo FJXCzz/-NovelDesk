@@ -1,0 +1,1 @@
+ALTER TABLE setting_cards ADD COLUMN default_load BOOLEAN NOT NULL DEFAULT 0;

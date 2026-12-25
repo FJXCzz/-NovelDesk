@@ -4,11 +4,13 @@ from uuid import uuid4
 
 from sqlalchemy import (
     JSON,
+    Boolean,
     CheckConstraint,
     ForeignKey,
     ForeignKeyConstraint,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -37,6 +39,9 @@ class SettingCard(TimestampMixin, Base):
     kind: Mapped[str] = mapped_column(Text)
     name: Mapped[str] = mapped_column(Text)
     description: Mapped[str] = mapped_column(Text, default="")
+    default_load: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false()
+    )
     current_state: Mapped[dict[str, str]] = mapped_column(
         JSON(none_as_null=True), default=dict
     )

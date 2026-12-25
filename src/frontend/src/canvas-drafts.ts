@@ -142,7 +142,7 @@ export async function saveDraft(novelId: number, draft: Draft, data: DraftData, 
     const name = data.name?.trim()
     if (!name) throw new Error('请填写设定卡名称。')
     const id = options.cardId ?? target.card_id
-    const payload = { name, kind: data.kind ?? 'other', description: data.description ?? '', current_state: data.current_state ?? {} }
+    const payload = { name, default_load: data.default_load ?? false, kind: data.kind ?? 'other', description: data.description ?? '', current_state: data.current_state ?? {} }
     const saved = await api<{ id: number }>(id ? `${root}/setting-cards/${id}` : `${root}/setting-cards`, id ? 'PATCH' : 'POST', payload)
     target.card_id = saved.id
   } else {

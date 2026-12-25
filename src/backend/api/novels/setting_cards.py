@@ -19,6 +19,7 @@ class CreateSettingCardRequest(BaseModel):
     kind: SettingKind
     name: str
     description: str = ""
+    default_load: bool = False
     current_state: dict[str, str] = Field(default_factory=dict)
 
 
@@ -26,6 +27,7 @@ class UpdateSettingCardRequest(BaseModel):
     kind: SettingKind | None = None
     name: str | None = None
     description: str | None = None
+    default_load: bool | None = None
     current_state: dict[str, str] | None = None
 
 

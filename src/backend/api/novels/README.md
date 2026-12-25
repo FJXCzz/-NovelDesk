@@ -80,7 +80,7 @@
 | --- | --- | --- |
 | `prose` | `position`、`content` | `chapter_id`，正文要求目标章节已存在。 |
 | `overview` | `overview` | `novel_id`。 |
-| `setting_card` | `kind`、`name`、`description`、`current_state` | 按原名唯一匹配时带 `card_id`。新卡和未保存的卡片候选没有正式 ID，保存时可在画布选定更新目标。 |
+| `setting_card` | `kind`、`name`、`description`、`default_load`、`current_state` | 按原名唯一匹配时带 `card_id`。新卡和未保存的卡片候选没有正式 ID，保存时可在画布选定更新目标。 |
 | `volume_outline` | `position`、`title`、`outline` | 已有卷带 `volume_id`。新卷保留建议卷序。 |
 | `chapter_outline` | `position`、`title`、`outline` | 已有章带 `chapter_id`。新章可带由模型填写的所属卷序解析出的 `volume_id`。 |
 

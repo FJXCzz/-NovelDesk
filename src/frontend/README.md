@@ -120,3 +120,6 @@ npm.cmd run preview
 | `src/api.ts`、`types.ts` | HTTP 状态处理和 API 数据类型。TanStack Query 管理服务端数据缓存。 |
 
 后端字段和错误说明见 [小说 API](../backend/api/novels/README.md) 和 [设置 API](../backend/api/settings/README.md)。
+
+
+设定卡在画布中可勾选默认加载。新建大纲和正文会话时预选这些卡，可取消或清空。新书构思不加载卡片。

@@ -120,3 +120,6 @@ npm run build
 API Key 当前以明文形式保存于本机业务数据库中，使用者应妥善保管数据库及备份。Git 已忽略 `data/`、SQLite 数据库、环境文件和本地依赖目录。分享项目源码时，保留这些忽略规则。
 
 NovelDesk 当前面向本地个人写作使用，并持续完善创作流程、上下文管理和交互体验。
+
+
+旧库升级时先停止后端并备份 data/noveldesk.sqlite。若 setting_cards 缺少 default_load 列，在该数据库执行一次 [升级 SQL](scripts/migrations/001_add_default_load.sql)，再启动新版。新库无需执行，旧卡默认不加载。
