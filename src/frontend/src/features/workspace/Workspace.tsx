@@ -1,43 +1,25 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { BookOpen, FilePenLine, Files, MessageCircle, Pencil, Trash2 } from 'lucide-react'
 import { ApiError, api, novelPath } from '../../shared/api/client'
 import { CanvasView, useDraftEdits } from '../canvas/Canvas'
 import { Chat } from '../chat/Chat'
 import { useDialog } from '../../shared/components/Dialogs'
-import { WorkbenchLayout, paneOrder, type PaneId } from './layout'
-import { loadMaterial, Materials, materialList } from '../materials/Materials'
-import { readPreference, savePreference } from '../../shared/utils/preferences'
-import { updateProposals } from '../chat/stream'
+import { WorkbenchLayout, paneOrder } from './layout'
+import { Materials } from '../materials/Materials'
 import { kinds, type Attachment, type Chapter, type Draft, type DraftData, type Kind, type Novel, type Resource, type Volume } from '../../shared/types'
 import { Feedback, IconButton, Split } from '../../shared/components/ui'
+import { openTab, closeTab, type EditorView } from './editorTabs'
+import { useAttachments } from './useAttachments'
+import { usePanes } from './usePanes'
+import { updateProposals, finishProposals } from '../canvas/proposals'
+import { loadMaterial, materialList } from '../materials/materialApi'
 import './workspace.css'
 
 const sections = {
   chat: { name: '会话', icon: MessageCircle },
   materials: { name: '小说资料', icon: Files },
   canvas: { name: '画布', icon: FilePenLine },
-}
-
-type EditorView = { id: number; tabs: string[]; active: string | null }
-
-function openTab(view: EditorView, key: string): EditorView {
-  return { ...view, tabs: view.tabs.includes(key) ? view.tabs : [...view.tabs, key], active: key }
-}
-
-function closeTab(view: EditorView, key: string): EditorView {
-  const tabs = view.tabs.filter((previous) => previous !== key)
-  const neighbor = tabs[Math.max(0, view.tabs.indexOf(key) - 1)] ?? null
-  return { ...view, tabs, active: view.active === key ? neighbor : view.active }
-}
-
-function visiblePreference(): PaneId[] {
-  const stored = readPreference<unknown>('workbench-panes', null)
-  if (Array.isArray(stored)) {
-    const panes = paneOrder.filter((name) => stored.includes(name))
-    if (panes.length) return panes
-  }
-  return ['chat', 'materials']
 }
 
 function editingTarget({ kind, id }: Resource) {
@@ -53,9 +35,7 @@ export function Workspace({ novel, novels, chooseNovel, onDelete }: {
   const openDialog = useDialog()
   const client = useQueryClient()
   const [selected, setSelected] = useState<string | null>(null)
-  const [visible, setVisible] = useState(visiblePreference)
   const [drafts, setDrafts] = useState<Draft[]>([])
-  const [attachmentLists, setAttachmentLists] = useState<Record<string, Attachment[]>>({})
   const [materialsViews, setMaterialsViews] = useState([1])
   const [canvasViews, setCanvasViews] = useState<EditorView[]>([{ id: 1, tabs: [], active: null }])
   const [activeView, setActiveView] = useState(1)
@@ -65,51 +45,12 @@ export function Workspace({ novel, novels, chooseNovel, onDelete }: {
   const [rename, setRename] = useState<string | null>(null)
   const [projectBusy, setProjectBusy] = useState(false)
   const nextView = useRef(2)
-  const reveal = useRef<PaneId | null>(null)
-  const layoutRoot = useRef<HTMLDivElement>(null)
   const edits = useDraftEdits()
-  const attachments = selected ? attachmentLists[selected] ?? [] : []
   const root = novelPath(novel.id)
   const streaming = drafts.filter((draft) => draft.status === 'streaming').length
 
-  useLayoutEffect(() => {
-    if (!reveal.current) return
-    const name = reveal.current
-    reveal.current = null
-    layoutRoot.current?.querySelector(`#novel-${novel.id}-${name}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [novel.id, visible, materialFocus])
-
-  function enable(name: PaneId) {
-    reveal.current = name
-    setVisible((current) => paneOrder.filter((pane) => current.includes(pane) || pane === name))
-  }
-
-  function toggle(name: PaneId) {
-    if (visible.includes(name) && visible.length === 1) return
-    const next = paneOrder.filter((pane) => pane === name ? !visible.includes(pane) : visible.includes(pane))
-    if (next.includes(name)) reveal.current = name
-    setVisible(next)
-    savePreference('workbench-panes', next)
-  }
-
-  function setAttachments(items: Attachment[]) {
-    if (!selected) return
-    setAttachmentLists((previous) => ({ ...previous, [selected]: items }))
-  }
-
-  function attach(item: Attachment) {
-    if (!selected) return
-    if (attachments.length >= 12) {
-      setNotice('一条续聊最多附带 12 项资料。')
-      return
-    }
-    const exists = attachments.some((previous) => previous.kind === item.kind &&
-      previous.resource_id === item.resource_id && previous.content === item.content &&
-      previous.draft?.proposal_id === item.draft?.proposal_id && previous.draft?.item_index === item.draft?.item_index)
-    if (!exists) setAttachments([...attachments, item])
-    setNotice(exists ? '已在聊天引用中。' : '已附到当前聊天。')
-    enable('chat')
-  }
+  const { visible, layoutRoot, enable, toggle } = usePanes(novel.id, materialFocus)
+  const { attachments, setAttachments, attach } = useAttachments(selected, setNotice, enable)
 
   function openDraft(key: string) {
     const existingView = canvasViews.find((view) => view.tabs.includes(key))
@@ -263,9 +204,7 @@ export function Workspace({ novel, novels, chooseNovel, onDelete }: {
         chat: <Chat novel={novel} novels={novels} chooseNovel={chooseNovel} selected={selected} select={setSelected}
           attachments={attachments} setAttachments={setAttachments} openAttachment={openAttachment}
           proposal={(event) => setDrafts((current) => updateProposals(current, event))}
-          finish={(ids) => setDrafts((current) => current.map((draft) =>
-            draft.status === 'streaming' && draft.proposalId && ids.has(draft.proposalId)
-              ? { ...draft, status: 'failed', error: '生成连接已中断。' } : draft))} />,
+          finish={(ids) => setDrafts((current) => finishProposals(current, ids))} />,
         materials: <section className="pane-section" aria-label="小说资料">
           <div className="pane-heading"><Files size={17} /><h2>小说资料</h2></div>
           <Split id={`materials-${novel.id}`} views={materialsViews}
