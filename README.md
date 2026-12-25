@@ -123,3 +123,7 @@ NovelDesk 当前面向本地个人写作使用，并持续完善创作流程、�
 
 
 旧库升级时先停止后端并备份 data/noveldesk.sqlite。若 setting_cards 缺少 default_load 列，在该数据库执行一次 [升级 SQL](scripts/migrations/001_add_default_load.sql)，再启动新版。新库无需执行，旧卡默认不加载。
+
+## 提交前回归测试
+
+首次克隆并安装前后端依赖后，在根目录执行 `uv run --locked pre-commit install`。每次本地提交都会运行后端 tests 目录的 unittest 和前端 Vitest，包括仅修改文档的提交。任一失败会中止提交。Python 改动还会运行 Ruff。可用 `uv run --locked pre-commit run --all-files` 手动检查。生产构建单独运行。

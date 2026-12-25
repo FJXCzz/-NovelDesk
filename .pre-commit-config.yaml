@@ -11,3 +11,15 @@ repos:
         entry: uv run --locked ruff format
         language: system
         types: [python]
+      - id: backend-regression
+        name: Backend regression tests
+        entry: uv run --locked python -m unittest discover -s tests
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: frontend-regression
+        name: Frontend regression tests
+        entry: npm --prefix src/frontend test
+        language: system
+        pass_filenames: false
+        always_run: true
