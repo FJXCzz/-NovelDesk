@@ -54,12 +54,6 @@ class ModelProfile(BaseModel):
             raise ValueError("请通过 API Key 字段保存凭据。")
         if "reasoning_effort" in validated.extra_options:
             raise ValueError("请用配置的思考程度字段设置推理强度。")
-        reserved = LLMConfig.model_fields.keys() | {
-            "configurable_fields",
-            "config_prefix",
-        }
-        if reserved.intersection(validated.extra_options):
-            raise ValueError("额外模型参数不能覆盖模型配置字段。")
         return validated.model_dump(mode="json", exclude={"api_key"}, exclude_none=True)
 
     @model_validator(mode="after")
@@ -207,3 +201,29 @@ class ModelProfiles:
                 )
             await self._repository.delete(profile_id)
         return await self.get()
+
+    async def resolve_for_conversation(
+        self,
+        *,
+        saved: dict[str, object] | None = None,
+        model_profile_id: int | None = None,
+        reasoning_effort: str | None = None,
+        effort_given: bool = False,
+    ) -> tuple[LLMConfig, dict[str, object]]:
+        """按本轮与已保存的会话选择，确定配置和思考程度。"""
+        previous = saved or {}
+        previous_id = previous.get("model_profile_id")
+        requested_id = model_profile_id or (
+            previous_id if isinstance(previous_id, int) else None
+        )
+        profile_id, profile = await self.get_profile(requested_id)
+        effort = reasoning_effort
+        if not effort_given and effort is None and profile_id == previous_id:
+            saved_effort = previous.get("reasoning_effort")
+            if isinstance(saved_effort, str):
+                effort = saved_effort
+
+        selection: dict[str, object] = {"model_profile_id": profile_id}
+        if effort is not None:
+            selection["reasoning_effort"] = effort
+        return profile.resolve(effort), selection

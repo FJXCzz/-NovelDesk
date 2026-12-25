@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
 
 class LLMConfig(BaseModel):
@@ -19,3 +19,16 @@ class LLMConfig(BaseModel):
     temperature: float | None = None
     max_tokens: int | None = Field(default=None, gt=0)
     extra_options: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def validate_extra_options(self) -> "LLMConfig":
+        """保存前校验，模型构造前再检查可能被运行时修改的字典。"""
+        reserved = type(self).model_fields.keys() | {
+            "configurable_fields",
+            "config_prefix",
+        }
+        conflicts = reserved.intersection(self.extra_options)
+        if conflicts:
+            names = ", ".join(sorted(conflicts))
+            raise ValueError(f"extra_options 中包含保留字段：{names}")
+        return self

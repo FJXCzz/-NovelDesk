@@ -16,3 +16,6 @@
 
 
 模型配置服务决定省略密钥时保留旧值、显式传 null 时清除。配置 JSON 的拆装由 storage/settings/model_profiles.py 负责。
+
+
+ModelProfiles.resolve_for_conversation 优先取本次指定的配置，其次沿用会话选择，最后查全局默认项。切换模型时不继承旧强度。返回运行配置和可存入会话的选择，后者不含密钥。

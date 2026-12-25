@@ -82,10 +82,10 @@ class SettingsHistoryTests(IsolatedAsyncioTestCase):
         )
         await self.profiles.set_default(pid)
         saved = {"model_profile_id": pid, "reasoning_effort": "high"}
-        config, selection = await self.app._conversation_model(saved=saved)
+        config, selection = await self.profiles.resolve_for_conversation(saved=saved)
         self.assertEqual(selection, saved)
         self.assertEqual(config.extra_options["reasoning_effort"], "high")
-        config, selection = await self.app._conversation_model(
+        config, selection = await self.profiles.resolve_for_conversation(
             saved=saved, effort_given=True
         )
         self.assertEqual(selection, {"model_profile_id": pid})
@@ -94,7 +94,7 @@ class SettingsHistoryTests(IsolatedAsyncioTestCase):
             ModelProfileInput(**{**self.fields, "name": "备用"}, api_key="test")
         )
         await self.profiles.set_default(other)
-        _, selection = await self.app._conversation_model(
+        _, selection = await self.profiles.resolve_for_conversation(
             saved=saved, model_profile_id=other
         )
         self.assertEqual(selection, {"model_profile_id": other})
@@ -140,3 +140,14 @@ class SettingsHistoryTests(IsolatedAsyncioTestCase):
         )
         self.assertEqual(history[0]["attachments"], refs)
         self.assertEqual(history[2]["result"], "指南")
+
+    def test_reject_reserved_options(self):
+
+        from src.backend.core.llm.config import LLMConfig
+
+        with self.assertRaisesRegex(ValueError, "config_prefix"):
+            LLMConfig(
+                model="test",
+                model_provider="openai",
+                extra_options={"config_prefix": "x"},
+            )
