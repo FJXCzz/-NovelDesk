@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } f
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createPortal } from 'react-dom'
 import {
-  ArrowUp, BookOpen, LoaderCircle, Maximize2, MessageCircle, Minimize2, PanelLeft, Paperclip, Pencil, Plus, Trash2, X,
+  ArrowUp, BookOpen, ChevronDown, LoaderCircle, Maximize2, MessageCircle, Minimize2, PanelLeft, Paperclip, Pencil, Plus, Trash2, X,
 } from 'lucide-react'
 import { MarkdownContent } from './MarkdownContent'
 import { useDialog } from './Dialogs'
@@ -486,7 +486,7 @@ export function Chat({
           aria-label={item.role === 'user' ? '你的消息' : '助手回复'}>
           {item.role === 'assistant'
             ? (item.text ? <MarkdownContent text={item.text} /> : locked && <span className="thinking"><LoaderCircle className="spin" size={15} />正在生成</span>)
-            : <MarkdownContent text={item.text} />}
+            : <UserMessageBody key={selected ?? "new"} text={item.text} />}
           {!!item.attachments?.length && <div className="chips">{item.attachments.map((attachment, i) =>
             <HistoryAttachment key={i} item={attachment} label={attachmentLabel(attachment, i)} openSource={openAttachment} />)}</div>}
         </article>)}
@@ -714,6 +714,39 @@ function AttachmentPicker({ novelId, selected, attach, close }: {
   </section>
 }
 
+
+function UserMessageBody({ text }: { text: string }) {
+  const body = useRef<HTMLDivElement>(null)
+  const id = useId()
+  const [long, setLong] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+
+  useLayoutEffect(() => {
+    const node = body.current!
+    // 测量完整 Markdown 的实际高度，拖动分栏、图片加载后都重新判断。
+    const measure = () => {
+      const line = parseFloat(getComputedStyle(node).lineHeight)
+      setLong(node.getBoundingClientRect().height > line * 8 + 1)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [text])
+
+  return <>
+    <div id={id} className={long && !expanded ? 'user-text-folded' : undefined}>
+      <div ref={body} className="user-text"><MarkdownContent text={text} /></div>
+    </div>
+    {long && <button type="button" className="user-text-toggle" aria-expanded={expanded}
+      aria-controls={id} onClick={() => {
+        if (expanded) body.current?.closest('article')?.scrollIntoView({ block: 'start' })
+        setExpanded(!expanded)
+      }}>
+      {expanded ? '收起' : '展开全部'}<ChevronDown size={14} className={expanded ? 'rotated' : ''} />
+    </button>}
+  </>
+}
 
 function HistoryAttachment({ item, label, openSource }: {
   item: Attachment; label: string; openSource: (item: Attachment) => void

@@ -362,3 +362,22 @@
 .snapshot-dialog header h2 { margin: 0; overflow-wrap: anywhere; }
 .snapshot-dialog section { overflow: auto; padding: 18px; border-block: 1px solid var(--line); }
 .snapshot-dialog section p { color: var(--ink); }
+
+.user-text { display: flow-root; }
+.user-text-folded {
+  max-height: 8lh;
+  overflow: clip;
+  mask-image: linear-gradient(black 76%, transparent);
+}
+.chat-log .user-text-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 4px auto 0;
+  padding: 3px 9px;
+  font-size: 12px;
+  color: var(--pine);
+  border: none;
+  background: transparent;
+}
+.chat-log .user-text-toggle:hover { background: var(--surface); }
