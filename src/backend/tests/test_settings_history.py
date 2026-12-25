@@ -6,6 +6,7 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from sqlalchemy.exc import IntegrityError
 
 from src.backend.application.novel import NovelApplication
 from src.backend.application.settings import (
@@ -22,10 +23,16 @@ from src.backend.storage.database import (
     create_session_factory,
     init_db,
 )
+from src.backend.storage.exceptions import (
+    DuplicateSkillName,
+    MissingParent,
+    OrderConflict,
+)
 from src.backend.storage.novel.repository import NovelRepository
 from src.backend.storage.settings.model_profiles import ModelProfileRepository
 from src.backend.storage.settings.prompts import PromptVersionRepository
 from src.backend.storage.settings.seed import seed_default_prompts
+from src.backend.storage.settings.skills import SkillRepository
 
 
 class SettingsHistoryTests(IsolatedAsyncioTestCase):
@@ -37,6 +44,7 @@ class SettingsHistoryTests(IsolatedAsyncioTestCase):
         await init_db(engine)
         factory = create_session_factory(engine)
         await seed_default_prompts(factory)
+        self.skills = SkillRepository(factory)
         self.novels = NovelRepository(factory)
         self.profiles = ModelProfiles(ModelProfileRepository(factory), self.novels)
         self.prompts = PromptSettings(PromptVersionRepository(factory))
@@ -151,3 +159,21 @@ class SettingsHistoryTests(IsolatedAsyncioTestCase):
                 model_provider="openai",
                 extra_options={"config_prefix": "x"},
             )
+
+    async def test_order_conflict_rolls_back(self):
+        nid = (await self.novels.create_novel()).id
+        await self.novels.create_volume(nid, position=1)
+        second = await self.novels.create_volume(nid, position=2)
+        with self.assertRaises(OrderConflict):
+            await self.novels.update_volume(nid, second.id, position=1)
+        self.assertEqual((await self.novels.get_volume(nid, second.id)).position, 2)
+        with self.assertRaises(MissingParent):
+            await self.novels.create_volume(nid + 1, position=1)
+        with self.assertRaises(IntegrityError):
+            await self.novels.create_volume(nid, position=0)
+
+    async def test_duplicate_skill_name(self):
+        fields = {"name": "人物", "description": "描述", "content": "内容"}
+        await self.skills.create(**fields)
+        with self.assertRaises(DuplicateSkillName):
+            await self.skills.create(**fields)

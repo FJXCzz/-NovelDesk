@@ -5,9 +5,9 @@ from contextlib import contextmanager
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
-from sqlalchemy.exc import IntegrityError
 
 from ...application.novel import NovelApplication
+from ...storage.exceptions import MissingParent, OrderConflict
 from ...storage.novel.repository import NovelRepository
 
 
@@ -38,7 +38,7 @@ def handle_order_conflict(resource: str) -> Generator[None, None, None]:
     """把卷序或章序冲突和所属记录变化转成 HTTP 409。"""
     try:
         yield
-    except IntegrityError as error:
+    except (OrderConflict, MissingParent) as error:
         raise HTTPException(
             status_code=409, detail=f"{resource}序号已存在，或所属资料已变化。"
         ) from error

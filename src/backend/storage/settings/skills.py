@@ -2,6 +2,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import load_only
 
+from ..exceptions import translate_conflicts
 from .models import SkillRow
 
 
@@ -37,6 +38,7 @@ class SkillRepository:
         async with self._session_factory() as session:
             return await session.get(SkillRow, skill_id)
 
+    @translate_conflicts()
     async def create(self, *, name: str, description: str, content: str) -> SkillRow:
         async with self._session_factory.begin() as session:
             row = SkillRow(name=name, description=description, content=content)
@@ -44,6 +46,7 @@ class SkillRepository:
             await session.flush()
             return row
 
+    @translate_conflicts()
     async def update(
         self, skill_id: int, *, name: str, description: str, content: str
     ) -> SkillRow | None:

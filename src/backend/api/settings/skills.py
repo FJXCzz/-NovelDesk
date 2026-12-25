@@ -4,8 +4,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, StringConstraints
-from sqlalchemy.exc import IntegrityError
 
+from ...storage.exceptions import DuplicateSkillName
 from ...storage.settings.skills import SkillRepository
 
 router = APIRouter(prefix="/skills", tags=["Skills"])
@@ -60,7 +60,7 @@ async def get_skill(skill_id: PositiveInt, repository: SkillDependency) -> Skill
 async def create_skill(body: SkillInput, repository: SkillDependency) -> SkillDetail:
     try:
         row = await repository.create(**body.model_dump())
-    except IntegrityError as error:
+    except DuplicateSkillName as error:
         raise HTTPException(409, "Skill 名称已存在。") from error
     return SkillDetail.model_validate(row)
 
@@ -71,7 +71,7 @@ async def update_skill(
 ) -> SkillDetail:
     try:
         row = await repository.update(skill_id, **body.model_dump())
-    except IntegrityError as error:
+    except DuplicateSkillName as error:
         raise HTTPException(409, "Skill 名称已存在。") from error
     if row is None:
         raise HTTPException(404, "找不到 Skill。")

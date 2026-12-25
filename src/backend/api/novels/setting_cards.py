@@ -4,8 +4,8 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Response, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy.exc import IntegrityError
 
+from ...storage.exceptions import MissingParent
 from .dependencies import ExistingNovelRepository
 
 type SettingKind = Literal[
@@ -56,7 +56,7 @@ async def create_setting_card(
 ) -> SettingCardResponse:
     try:
         card = await repository.create_setting_card(novel_id, **body.model_dump())
-    except IntegrityError as error:
+    except MissingParent as error:
         raise HTTPException(
             status_code=409, detail="所属小说已变化，请重新加载。"
         ) from error

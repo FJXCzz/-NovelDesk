@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.sql.elements import ColumnElement
 
 from ..base import Base
+from ..exceptions import translate_conflicts
 from .models import Chapter, Conversation, Novel, SettingCard, Volume
 
 
@@ -494,12 +495,14 @@ class NovelRepository:
             )
             return deleted_id is not None
 
+    @translate_conflicts()
     async def _insert[T: Base](self, row: T) -> T:
         """提交新记录，返回数据库补齐主键和默认值后的对象。"""
         async with self._session_factory.begin() as session:
             session.add(row)
         return row
 
+    @translate_conflicts()
     async def _update[T: Base](
         self, model: type[T], *criteria: ColumnElement[bool], **changes: object
     ) -> T | None:
