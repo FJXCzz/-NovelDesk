@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Archive, Check, ChevronDown, FileText, LoaderCircle, Paperclip, Plus, Redo2, Save, Sparkles, Trash2, Undo2, X,
+  Archive, Check, Eye, BookOpen, ChevronDown, FileText, LoaderCircle, Paperclip, Plus, Redo2, Save, Sparkles, Trash2, Undo2, X,
 } from 'lucide-react'
 import { api, novelPath } from './api'
 import { draftAttachment, draftTitle, groupKey, officialId, saveDraft, updateAfterSave, useDraftEdits } from './canvas-drafts'
@@ -24,6 +24,7 @@ type CanvasProps = {
   close: (key: string) => void
   updateDrafts: Dispatch<SetStateAction<Draft[]>>
   edits: EditHistory
+  showSaved: (kind: Kind, id?: number) => void
   attach?: (item: Attachment) => void
   onFocus?: () => void
 }
@@ -33,7 +34,7 @@ const fieldLabel: Record<Kind, string> = {
   overview: '故事概况', prose: '正文', chapter_outline: '章纲', volume_outline: '卷纲', setting_card: '设定描述',
 }
 
-export function CanvasView({ novel, drafts, tabs, active, open, close, updateDrafts, edits, attach, onFocus }: CanvasProps) {
+export function CanvasView({ novel, drafts, tabs, active, open, close, updateDrafts, edits, attach, showSaved, onFocus }: CanvasProps) {
   const openDialog = useDialog()
   const [section, setSection] = useState<Section>('all')
   const [listOpen, setListOpen] = useState(true)
@@ -83,7 +84,7 @@ export function CanvasView({ novel, drafts, tabs, active, open, close, updateDra
       </div>)}
     </div>}
     {activeDraft && <DraftEditor key={activeDraft.key} novel={novel} draft={activeDraft} edits={edits}
-      updateDrafts={updateDrafts} discard={() => discard(activeDraft)} attach={attach} />}
+      updateDrafts={updateDrafts} discard={() => discard(activeDraft)} showSaved={showSaved} attach={attach} />}
   </section>
 }
 
@@ -125,12 +126,13 @@ function DraftList({ drafts, section, active, open, edits }: {
 type Selection = { start: number; end: number; original: string; revision: number; top: number }
 type Rewrite = { selection: Selection; replacement: string }
 
-function DraftEditor({ novel, draft, edits, updateDrafts, discard, attach }: {
+function DraftEditor({ novel, draft, edits, updateDrafts, discard, attach, showSaved }: {
   novel: Novel
   draft: Draft
   edits: EditHistory
   updateDrafts: Dispatch<SetStateAction<Draft[]>>
   discard: () => void
+  showSaved: (kind: Kind, id?: number) => void
   attach?: (item: Attachment) => void
 }) {
   const client = useQueryClient()
@@ -139,9 +141,9 @@ function DraftEditor({ novel, draft, edits, updateDrafts, discard, attach }: {
   const field = fieldFor(draft.kind)
   const text = data[field] ?? ''
   const editing = draft.status === 'ready' || draft.status === 'saved'
-  // 新候选在生成时直接显示预览，手工新建的空稿则直接进入原文编辑。
-  const [mode, setMode] = useState<'preview' | 'edit'>(() =>
-    text.trim() || !editing ? 'preview' : 'edit')
+  // 生成时展示排版，候选就绪后默认编辑；手动切换优先。
+  const [display, setMode] = useState<'preview' | 'edit' | null>(null)
+  const mode = display ?? (editing ? 'edit' : 'preview')
   const saving = edits.saving.has(draft.key)
   const { card: targetCard, volume: targetVolume } = edits.targetChoices(draft.key)
   const [error, setError] = useState<unknown>(null)
@@ -262,13 +264,15 @@ function DraftEditor({ novel, draft, edits, updateDrafts, discard, attach }: {
       <span className={'canvas-state ' + draft.status}>{snapshot.dirty ? '有未保存修改' : stateLabel[draft.status]}</span>
     </div>
     <div className="canvas-toolbar">
-      <div className="segmented canvas-mode" role="group" aria-label="稿件显示方式">
-        <button type="button" aria-pressed={mode === 'preview'} disabled={rewriting || !!rewrite} onClick={() => {
+      <button className="canvas-toggle" type="button" aria-pressed={mode === 'preview'}
+        disabled={rewriting || !!rewrite} onClick={() => {
           closeRewrite()
-          setMode('preview')
-        }}>预览</button>
-        <button type="button" aria-pressed={mode === 'edit'} onClick={() => setMode('edit')}>{editing ? '编辑原文' : '查看原文'}</button>
-      </div>
+          setMode(mode === 'preview' ? 'edit' : 'preview')
+        }}><Eye size={15} />Markdown 预览</button>
+      <button type="button" className="canvas-toggle" onClick={() =>
+        showSaved(draft.kind, targetCard ? Number(targetCard) : officialId(draft))}>
+        <BookOpen size={15} />查看已保存版本
+      </button>
       <IconButton label="撤销" disabled={!editing || saving || !snapshot.past.length} onClick={() => edits.travel(draft, 'undo')}><Undo2 size={17} /></IconButton>
       <IconButton label="重做" disabled={!editing || saving || !snapshot.future.length} onClick={() => edits.travel(draft, 'redo')}><Redo2 size={17} /></IconButton>
       {attach && <IconButton label="附到聊天" disabled={!editing || saving} onClick={attachDraft}><Paperclip size={16} /></IconButton>}
@@ -300,8 +304,11 @@ function DraftEditor({ novel, draft, edits, updateDrafts, discard, attach }: {
           {Object.entries(cardKinds).map(([key, title]) => <option key={key} value={key}>{title}</option>)}
         </select></label>
         <label>名称<input required value={data.name ?? ''} disabled={saving} onChange={(event) => edits.change(draft, { name: event.target.value })} /></label>
-        <label>默认加载<input type="checkbox" checked={data.default_load ?? false} disabled={saving}
-          onChange={(event) => edits.change(draft, { default_load: event.target.checked })} /></label>
+        <label className="load-switch">
+          <input type="checkbox" role="switch" checked={data.default_load ?? false} disabled={saving}
+            onChange={(event) => edits.change(draft, { default_load: event.target.checked })} />
+          <span aria-hidden="true" />默认加载
+        </label>
         {canChooseCard && !!cards.data?.length && <label>保存到<select value={targetCard} disabled={saving} onChange={(event) => edits.chooseTarget(draft.key, { card: event.target.value })}>
           <option value="">新建设定卡</option>
           {cards.data.map((card) => <option key={card.id} value={card.id}>{card.name + ' · ' + (cardKinds[card.kind] ?? card.kind)}</option>)}

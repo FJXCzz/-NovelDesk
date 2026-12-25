@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { BookOpen, FilePenLine, Files, MessageCircle, Pencil, Trash2 } from 'lucide-react'
-import { api, novelPath } from './api'
+import { ApiError, api, novelPath } from './api'
 import { CanvasView, useDraftEdits } from './Canvas'
 import { Chat } from './Chat'
 import { useDialog } from './Dialogs'
 import { WorkbenchLayout, paneOrder, type PaneId } from './layout'
-import { Materials, materialList } from './Materials'
+import { loadMaterial, Materials, materialList } from './Materials'
 import { readPreference, savePreference } from './preferences'
 import { updateProposals } from './stream'
 import { kinds, type Attachment, type Chapter, type Draft, type DraftData, type Kind, type Novel, type Resource, type Volume } from './types'
@@ -167,6 +167,32 @@ export function Workspace({ novel, novels, chooseNovel, onDelete }: {
     enable('materials')
   }
 
+  async function showSaved(kind: Kind, id?: number) {
+    setFailure(null)
+    setNotice('')
+    const target = kind === 'overview' ? novel.id : id
+    if (!target) return setNotice('暂无已保存版本。')
+    const resource = { kind, id: target, label: kinds[kind] }
+    try {
+      // 与资料栏共用详情缓存，主动获取正式内容，不回写画布编辑记录。
+      const data = await client.fetchQuery({
+        queryKey: ['novel', novel.id, 'detail', kind, target],
+        queryFn: () => loadMaterial(novel.id, resource),
+        staleTime: 0,
+      })
+      const category = kind === 'prose' ? 'chapter_outline' : kind
+      await client.invalidateQueries({ queryKey: ['novel', novel.id, 'list', category] })
+      if ((kind === 'overview' && !data.overview) || (kind === 'prose' && !data.content)) {
+        setNotice('暂无已保存版本。')
+      }
+      setMaterialFocus(resource)
+      enable('materials')
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) setNotice('暂无已保存版本。')
+      else setFailure(error)
+    }
+  }
+
   function closeCanvasView(id: number) {
     const other = canvasViews.find((view) => view.id !== id)
     if (!other) return
@@ -262,7 +288,7 @@ export function Workspace({ novel, novels, chooseNovel, onDelete }: {
             }} close={closeCanvasView}
             render={(id) => {
               const view = canvasViews.find((entry) => entry.id === id)!
-              return <CanvasView novel={novel} drafts={drafts} tabs={view.tabs} active={view.active}
+              return <CanvasView showSaved={showSaved} novel={novel} drafts={drafts} tabs={view.tabs} active={view.active}
                 open={(key) => {
                   setActiveView(id)
                   setCanvasViews((current) => current.map((entry) => entry.id === id ? openTab(entry, key) : entry))

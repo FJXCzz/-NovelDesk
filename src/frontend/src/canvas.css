@@ -154,8 +154,28 @@
 .canvas-doc-header > div { min-width: 0; }
 .canvas-toolbar { display: flex; flex-wrap: wrap; gap: .2rem; align-items: center; }
 .canvas-toolbar .canvas-save { margin-left: auto; padding: .34rem .55rem; font-size: .73rem; }
-.canvas-mode { flex: none; }
-.canvas-mode button { font-size: .73rem; padding: .35rem .5rem; }
+.canvas-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: .73rem; padding: .35rem .5rem; }
+.canvas-toggle[aria-pressed=true] { color: var(--pine); background: #e5efe4; border-color: #c4d7c4; }
+.canvas-fields .load-switch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  align-self: end;
+  min-height: 34px;
+  gap: 8px;
+  color: var(--pine);
+  cursor: pointer;
+}
+.canvas-fields .load-switch input { position: absolute; inset: 0; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.load-switch span { background: #929b95; width: 32px; height: 18px; border-radius: 12px; }
+.load-switch span::after {
+  content: ""; display: block; width: 14px; height: 14px; margin: 2px;
+  background: white; border-radius: 50%; transition: transform .15s;
+}
+.load-switch input:checked + span { background: var(--pine); }
+.load-switch input:checked + span::after { transform: translateX(14px); }
+.load-switch input:focus-visible + span { outline: 2px solid var(--pine); outline-offset: 3px; }
+.load-switch input:disabled + span { opacity: .55; }
 .canvas-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: .4rem; }
 .canvas-fields label { font-size: .72rem; min-width: 0; }
 .canvas-fields :is(input, select) { width: 100%; min-width: 0; font-size: .78rem; }
