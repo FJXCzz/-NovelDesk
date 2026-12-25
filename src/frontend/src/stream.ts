@@ -1,5 +1,5 @@
 import { checkResponse } from './api'
-import { kinds, type Draft, type DraftData, type Kind, type Target } from './types'
+import { kinds, type Draft, type DraftData, type Kind, type Target, type Message, type ToolFields, type ToolRecord } from './types'
 
 type Item = { item_index: number; data: DraftData; target?: Target }
 type Proposal = { type: 'canvas_proposal'; kind: Kind; proposal_id: string }
@@ -10,7 +10,8 @@ export type ProposalEvent = Proposal & (
     { op: 'preview_item'; data: DraftData }
   }
 )
-export type ChatEvent = ProposalEvent | { type: 'conversation'; conversation_id: string } |
+export type ToolEvent = ToolFields & { type: 'tool_call'; phase: 'generating' | 'start' | 'completed' | 'failed' }
+export type ChatEvent = ToolEvent | ProposalEvent | { type: 'conversation'; conversation_id: string } |
   { type: 'text'; text: string } | { type: 'done' } | { type: 'error'; message: string }
 
 export function extractEvents(input: string): { events: ChatEvent[]; rest: string } {
@@ -117,4 +118,38 @@ export function updateProposals(drafts: Draft[], event: ProposalEvent): Draft[] 
     : update.data
   const next = { ...previous, data, label: draftLabel(kind, data) }
   return index < 0 ? [...drafts, next] : drafts.map((draft, i) => i === index ? next : draft)
+}
+
+
+// 文本只合并到相邻的助手消息。并行工具按调用位置展示，回执顺序不影响排列。
+export function appendChatEvent(messages: Message[], event: ToolEvent | { type: 'text'; text: string }): Message[] {
+  const last = messages.at(-1)
+  if (event.type === 'text') {
+    if (last?.role === 'assistant') return [...messages.slice(0, -1), { ...last, text: last.text + event.text }]
+    return [...messages, { role: 'assistant', text: event.text }]
+  }
+  const next = last?.role === 'assistant' && !last.text ? messages.slice(0, -1) : [...messages]
+  let index = next.length - 1
+  while (index >= 0) {
+    const row = next[index]
+    if (row.role === 'user') { index = -1; break }
+    if (row.role === 'tool' && row.call_id === event.call_id) break
+    index--
+  }
+  const previous = next[index]
+  const { type, phase, ...fields } = event
+  const record: ToolRecord = {
+    ...(previous?.role === 'tool' ? previous : {}), ...fields,
+    name: fields.name || (previous?.role === 'tool' ? previous.name : ''),
+    role: 'tool', status: phase === 'start' ? 'running' : phase,
+  }
+  if (index >= 0) next[index] = record
+  else next.push(record)
+  return next
+}
+
+export function finishChat(messages: Message[]): Message[] {
+  return messages.filter((item) => item.role === 'tool' || item.text).map((item) =>
+    item.role === 'tool' && (item.status === 'running' || item.status === 'generating')
+      ? { ...item, status: 'interrupted' } : item)
 }

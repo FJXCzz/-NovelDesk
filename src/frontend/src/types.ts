@@ -21,7 +21,18 @@ export type SkillSummary = Omit<SkillInput, 'content'> & { id: number; created_a
 export type Skill = SkillSummary & { content: string }
 export type Conversation = { agent_config: AgentConfig; id: string; title: string; preset: Preset; model_profile_id?: number | null; reasoning_effort?: string | null }
 export type Attachment = { kind: Kind | 'chat_quote'; resource_id?: number | null; content?: string; label?: string; draft?: { proposal_id: string; item_index: number } | null }
-export type Message = { role: 'user' | 'assistant'; text: string; attachments?: Attachment[] }
+export type ToolFields = {
+  call_id: string
+  name: string
+  args?: Record<string, unknown>
+  result?: string
+  skill_name?: string
+}
+export type ToolRecord = ToolFields & {
+  role: 'tool'
+  status: 'generating' | 'running' | 'completed' | 'failed' | 'interrupted'
+}
+export type Message = ToolRecord | { role: 'user' | 'assistant'; text: string; attachments?: Attachment[] }
 export type Profile = {
   name: string
   has_api_key: boolean

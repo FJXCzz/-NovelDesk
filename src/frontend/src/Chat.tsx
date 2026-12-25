@@ -8,7 +8,8 @@ import { MarkdownContent } from './MarkdownContent'
 import { useDialog } from './Dialogs'
 import { AgentCapabilities, SavedCapabilities } from './AgentCapabilities'
 import { api, errorText, novelPath } from './api'
-import { streamChat, type ProposalEvent } from './stream'
+import { ToolCallRecord } from './ToolCallRecord'
+import { appendChatEvent, finishChat, streamChat, type ProposalEvent } from './stream'
 import {
   kinds, kindKeys, presets, type Attachment, type Card, type Chapter, type Conversation,
   type Kind, type Message, type Novel, type Preset, type ProfileCatalog, type Volume,
@@ -325,14 +326,12 @@ export function Chat({
             select(realId)
           }
           void conversations.refetch()
-        } else if (event.type === 'text') {
+        } else if (event.type === 'text' || event.type === 'tool_call') {
           const id = thread
           setReplies((old) => {
             const running = old[id]
             if (!running) return old
-            const last = running.messages.at(-1)
-            if (!last) return old
-            const updated = [...running.messages.slice(0, -1), { ...last, text: last.text + event.text }]
+            const updated = appendChatEvent(running.messages, event)
             return { ...old, [id]: { ...running, messages: updated } }
           })
         } else if (event.type === 'canvas_proposal') {
@@ -350,7 +349,7 @@ export function Chat({
         setReplies((old) => {
           const running = old[id]
           if (!running) return old
-          return { ...old, [id]: { messages: running.messages.filter((item) => item.text), running: false } }
+          return { ...old, [id]: { messages: finishChat(running.messages), running: false } }
         })
       }
       setSelections((old) => old[key] === selection ? { ...old, [key]: {} } : old)
@@ -369,7 +368,7 @@ export function Chat({
       } else {
         const saved = await savedMessages(id).catch(() => undefined)
         setReplies((old) => {
-          const received = old[id]?.messages.filter((item) => item.text) ?? []
+          const received = finishChat(old[id]?.messages ?? [])
           return { ...old, [id]: { messages: saved ?? received, running: false, error: errorText(error) } }
         })
       }
@@ -482,7 +481,9 @@ export function Chat({
           <h2>从一个想法开始</h2>
           <p>构思新故事、梳理大纲，或写下下一章。</p>
         </div>}
-        {messages.map((item, index) => <article key={index} className={'message ' + item.role}
+        {messages.map((item, index) => item.role === 'tool'
+          ? <ToolCallRecord key={`${selected}-${index}-${item.call_id}`} item={item} />
+          : <article key={index} className={'message ' + item.role}
           aria-label={item.role === 'user' ? '你的消息' : '助手回复'}>
           {item.role === 'assistant'
             ? (item.text ? <MarkdownContent text={item.text} /> : locked && <span className="thinking"><LoaderCircle className="spin" size={15} />正在生成</span>)
