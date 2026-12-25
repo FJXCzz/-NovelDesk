@@ -142,3 +142,26 @@
   .pane-toggles { width: auto; }
   .workbench { padding-inline: 6px; }
 }
+
+.material-heading { display: flex; align-items: center; flex-wrap: wrap; padding-right: 5px; }
+.material-heading .card-title { flex: 1 1 6rem; min-width: 0; }
+.material-heading .inline-actions { margin-left: auto; gap: 1px; }
+.material-heading .icon-button { width: 26px; height: 28px; color: var(--pine); }
+.material-heading small {
+  display: inline-block;
+  border-radius: 5px;
+  background: #e5efe4;
+  color: var(--pine);
+  font-size: 11px;
+  padding: 1px 5px;
+}
+.material-group > summary {
+  padding: 10px 5px;
+  cursor: pointer;
+  font-size: .85rem;
+  font-weight: 600;
+  color: var(--pine);
+  border-bottom: 1px solid var(--line);
+}
+.material-group > summary span { float: right; color: var(--muted); font-weight: 400; }
+.material-group[open] > summary { margin-bottom: 7px; border-bottom: 0; }

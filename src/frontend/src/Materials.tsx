@@ -25,7 +25,7 @@ export function MaterialTabs({ kind, setKind }: { kind: Kind; setKind: (kind: Ki
   )}</div>
 }
 
-type MaterialRow = Resource & { position?: number; title?: string; note?: string }
+type MaterialRow = Resource & { position?: number; title?: string; category?: string; defaultLoad?: boolean }
 const PAGE_SIZE = 16
 
 function MaterialCard({ novelId, row, edit, attach, remove, focus, active }: {
@@ -39,8 +39,11 @@ function MaterialCard({ novelId, row, edit, attach, remove, focus, active }: {
   const card = useRef<HTMLElement>(null)
   useEffect(() => {
     if (!focus || !active) return
+    const group = card.current?.closest('details')
+    if (group) group.open = true
     setExpanded(true)
-    card.current?.scrollIntoView({ block: 'nearest' })
+    const frame = requestAnimationFrame(() => card.current?.querySelector('button')?.scrollIntoView({ block: 'nearest' }))
+    return () => cancelAnimationFrame(frame)
   }, [active, focus])
   const detail = useQuery({
     queryKey: ['novel', novelId, 'detail', row.kind, row.id],
@@ -49,28 +52,37 @@ function MaterialCard({ novelId, row, edit, attach, remove, focus, active }: {
   })
   const data = detail.data
   return <article className="material-card" ref={card}>
-    <button className="card-title" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-      <div><strong>{row.label}</strong>{row.note && <small>{row.note}</small>}</div>
-      <ChevronDown size={15} className={expanded ? 'rotated' : ''} />
-    </button>
+    <div className="material-heading">
+      <button className="card-title" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        <span><strong>{row.label}</strong>{row.defaultLoad && <small>默认加载</small>}</span>
+        <ChevronDown size={15} className={expanded ? 'rotated' : ''} />
+      </button>
+      <div className="inline-actions">
+        <IconButton label="在画布中编辑" disabled={detail.isFetching} onClick={async () => {
+          setFailure(null)
+          const result = await detail.refetch()
+          if (result.error) return setFailure(result.error)
+          const value = result.data
+          if (value) edit(row, { ...value, position: row.position ?? value.position, title: row.title ?? value.title })
+        }}><Pencil size={14} /></IconButton>
+        {attach && <IconButton label="附到聊天" onClick={() => attach({
+          kind: row.kind, label: row.label, ...(row.kind === 'overview' ? {} : { resource_id: row.id }),
+        })}><Paperclip size={15} /></IconButton>}
+        {row.kind !== 'overview' && row.kind !== 'prose' && <IconButton label={`删除${row.label}`} onClick={async () => {
+          const result = await openDialog({
+            title: '删除资料', description: `删除「${row.label}」？`, action: '删除', danger: true,
+          })
+          if (result !== null) void remove(row).catch(setFailure)
+        }}><Trash2 size={15} /></IconButton>}
+      </div>
+    </div>
+    <Feedback error={failure} />
     {expanded && <div className="card-detail">
-      <Feedback error={detail.error || failure} loading={detail.isLoading} />
+      <Feedback error={detail.error} loading={detail.isLoading} />
       {data && <>
         <MarkdownContent className="document-preview" text={(data.overview ?? data.outline ?? data.content ?? data.description) || '暂时没有内容'} />
         {data.current_state && Object.entries(data.current_state).map(([key, value]) =>
           <div className="state-line" key={key}><b>{key}</b><MarkdownContent className="state-value" text={value} /></div>)}
-        <div className="inline-actions">
-          <button type="button" onClick={() => edit(row, { ...data, position: row.position ?? data.position, title: row.title ?? data.title })}><Pencil size={14} />在画布中编辑</button>
-          {attach && <IconButton label="附到聊天" onClick={() => attach({
-            kind: row.kind, label: row.label, ...(row.kind === 'overview' ? {} : { resource_id: row.id }),
-          })}><Paperclip size={15} /></IconButton>}
-          {row.kind !== 'overview' && row.kind !== 'prose' && <IconButton label={`删除${row.label}`} onClick={async () => {
-            const result = await openDialog({
-              title: '删除资料', description: `删除「${row.label}」？`, action: '删除', danger: true,
-            })
-            if (result !== null) void remove(row).catch(setFailure)
-          }}><Trash2 size={15} /></IconButton>}
-        </div>
       </>}
     </div>}
   </article>
@@ -108,7 +120,7 @@ function MaterialList({ novel, kind, edit, create, attach, remove, focus, active
       const root = novelPath(novel.id)
       if (kind === 'overview') return (await api<Novel>(root)) ? [{ id: novel.id, kind, label: '故事概况' }] : []
       if (kind === 'setting_card') return (await api<Card[]>(root + '/setting-cards')).map((row) =>
-        ({ id: row.id, kind, label: row.name, note: (cardKinds[row.kind] ?? row.kind) + (row.default_load ? ' · 默认加载' : '') }))
+        ({ id: row.id, kind, label: row.name, category: row.kind, defaultLoad: row.default_load }))
       if (kind === 'volume_outline') return (await api<Volume[]>(root + '/volumes')).map((row) =>
         ({ id: row.id, kind, position: row.position, title: row.title, label: `第 ${row.position} 卷 · ${row.title || '未命名'}` }))
       return (await api<Chapter[]>(root + '/chapters')).map((row) =>
@@ -142,6 +154,10 @@ function MaterialList({ novel, kind, edit, create, attach, remove, focus, active
     }
   }
 
+  const renderCard = (row: MaterialRow) => <MaterialCard key={row.id} novelId={novel.id}
+    row={{ ...row, kind }} active={active} focus={focus?.id === row.id ? focus : null}
+    edit={edit} attach={attach} remove={remove} />
+
   return <>
     <div className="list-toolbar">
       <span>{kinds[kind]} · {rows.length} 项</span>
@@ -155,8 +171,14 @@ function MaterialList({ novel, kind, edit, create, attach, remove, focus, active
     }}>
       <Feedback error={list.error} loading={list.isLoading}>{!rows.length ? '还没有资料' : null}</Feedback>
       {chapterMode && rows.length > visibleCount && <button type="button" className="load-earlier" onClick={loadEarlier}>载入更早章节</button>}
-      {(chapterMode ? rows.slice(-visibleCount) : rows).map((row) =>
-        <MaterialCard key={row.id} novelId={novel.id} row={{ ...row, kind }} active={active} focus={focus?.id === row.id ? focus : null} edit={edit} attach={attach} remove={remove} />)}
+      {kind === 'setting_card' ? Object.entries(cardKinds).map(([category, title]) => {
+        const group = rows.filter((row) => row.category === category)
+        if (!group.length) return null
+        return <details key={category} className="material-group">
+          <summary>{title}<span>{group.length}</span></summary>
+          {group.map(renderCard)}
+        </details>
+      }) : (chapterMode ? rows.slice(-visibleCount) : rows).map(renderCard)}
     </div>
   </>
 }
