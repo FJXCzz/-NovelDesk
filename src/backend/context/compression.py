@@ -16,6 +16,8 @@ from langchain_core.messages.utils import count_tokens_approximately
 from langchain_core.tools import BaseTool
 from langgraph.constants import TAG_NOSTREAM
 
+from .attachments import render_attachments
+
 
 class CompressionRecord(TypedDict):
     """当前摘要和已覆盖到的最后一条原始消息 ID。"""
@@ -121,7 +123,7 @@ def plan_compression(
     assert through_id is not None
     return CompressionPlan(
         record["summary"] if covered is not None else None,
-        messages[start:end],
+        [render_attachments(message) for message in messages[start:end]],
         through_id,
     )
 

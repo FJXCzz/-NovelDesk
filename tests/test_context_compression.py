@@ -75,9 +75,22 @@ class CompressionPlanTests(TestCase):
         self.assertEqual(plan.previous_summary, "旧摘要")
         self.assertEqual(plan.messages, SECOND_TURN)
 
-    def test_budget_counts_temporary_attachment_and_keeps_required_turns(self):
+    def test_budget_counts_saved_attachment_and_keeps_required_turns(self):
         messages = [*PREFIX, *TOOL_TURN, *SECOND_TURN, THIRD_TURN[0]]
-        prepared = prepare_model_messages(messages, EMPTY_COMPRESSION, "附件" * 200)
+        messages[2] = messages[2].model_copy(
+            update={
+                "additional_kwargs": {
+                    "noveldesk_attachments": [
+                        {"label": "旧稿", "content": "附件" * 200}
+                    ]
+                }
+            }
+        )
+        prepared = prepare_model_messages(messages, EMPTY_COMPRESSION)
+        self.assertIn("引用 1 · 旧稿", prepared[2].text)
+        self.assertNotIn("附件", messages[2].text)
+        self.assertNotIn("noveldesk_attachments", prepared[2].additional_kwargs)
+        self.assertEqual(prepared, prepare_model_messages(messages, EMPTY_COMPRESSION))
         trigger = count_tokens_approximately(messages, chars_per_token=2.0)
         for model_messages, recent, should_compress in (
             (messages, 1, False),
@@ -95,6 +108,16 @@ class CompressionPlanTests(TestCase):
                     tools=[],
                 )
                 self.assertEqual(plan is not None, should_compress)
+                if plan:
+                    self.assertIn("附件", plan.messages[0].text)
+                    compressed = prepare_model_messages(
+                        messages,
+                        {
+                            "summary": "概要",
+                            "through_message_id": plan.through_message_id,
+                        },
+                    )
+                    self.assertNotIn("附件", str(compressed))
         self.assertEqual(messages[-1].content, "第三轮")
 
 

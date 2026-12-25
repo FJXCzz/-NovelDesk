@@ -11,12 +11,12 @@
 | `GET /novels/{novel_id}/conversations` | 会话 ID、标题、预设、时间和 `agent_config`。小说存在但没有会话时返回空列表，小说不存在时返回 `404`。 |
 | `POST /novels/{novel_id}/conversations` | 新建会话并用 SSE 返回首轮回复。 |
 | `POST /novels/{novel_id}/conversations/{conversation_id}/messages` | 用 SSE 返回续聊回复。 |
-| `GET /novels/{novel_id}/conversations/{conversation_id}/messages` | 返回已保存的聊天消息及用户消息的引用标签。 |
+| `GET /novels/{novel_id}/conversations/{conversation_id}/messages` | 返回已保存的聊天消息及用户消息的引用快照。 |
 | `GET /novels/{novel_id}/conversations/{conversation_id}/context-usage` | 返回已保存上下文的输入用量估算和当前全局压缩阈值。 |
 
 ## 会话上下文用量
 
-`context-usage` 返回 `estimated_input_tokens` 和 `compression_trigger_tokens`。估算使用最新检查点，把已覆盖的旧历史换成摘要，并计入该会话选中的工具定义。请求只读取已保存内容，临时附件及草稿会在发送时进入实际请求。会话还未产生检查点时用量为 0。会话不存在或不属于当前小说时返回 `404`。
+`context-usage` 返回 `estimated_input_tokens` 和 `compression_trigger_tokens`。估算使用最新检查点，把已覆盖的旧历史换成摘要，并计入该会话选中的工具定义。请求只读取已保存内容，含未压缩消息的引用快照，不含尚未发送的资料。会话还未产生检查点时用量为 0。会话不存在或不属于当前小说时返回 `404`。
 
 ## 聊天模型选择
 
@@ -120,13 +120,13 @@ data: {"type":"canvas_proposal","phase":"ready","proposal_id":"p1","kind":"chapt
 | `content` | 当前文字。正式资料省略它时由后端读取已保存的内容。有未保存改动或只附正文片段时，可显式传文本。 |
 | `draft` | 未保存候选的 `proposal_id` 和从零开始的 `item_index`，须同时提供全文或片段 `content`。可带 `label` 供历史展示。 |
 
-聊天选区用 `chat_quote`，必须带非空的 `content`，可带 `label`，省略 `resource_id` 和 `draft`。选区原文进入本轮模型输入，聊天历史保留引用标签。
+聊天选区用 `chat_quote`，必须带非空的 `content`，可带 `label`，省略 `resource_id` 和 `draft`。选区原文随消息保存。
 
 模型输入中的附件标题按本次 `attachments` 数组顺序生成，例如「引用 1 · 故事概况」「引用 2 · 引用助手回复」。各种附件共用一个编号序列，每条消息都从 1 开始。
 
 每条续聊最多 12 份附件，渲染后合计最多 12,000 字符。格式不合法返回 `422`。资料已删除、不属于当前小说或合计超限时，流开始前返回 `400`。
 
-聊天历史的用户消息可以带 `attachments`。每项含 `kind`、`label`、`resource_id` 和 `draft`。标签保留发送时的名称。点击正式资料引用可以打开当前资料，历史响应只保存该次的引用标签和标识。无引用的用户消息和助手消息沿用原格式。首次发送继续使用原有写作预设和资料选择。候选 SSE 的格式保持一致。
+聊天历史的用户消息可以带 `attachments`。每项含 `kind`、`label`、`resource_id` 和 `draft`。新消息另含 content，保存发送时的原文，旧消息可能只有标签和标识。无引用的用户消息和助手消息沿用原格式。首次发送继续使用原有写作预设和资料选择。候选 SSE 的格式保持一致。
 
 ## 画布选区改写
 
@@ -179,7 +179,7 @@ data: {"type":"canvas_proposal","phase":"ready","proposal_id":"p1","kind":"chapt
 }
 ```
 
-收到 `conversation` 事件后，用其中的 ID 发起后续请求。续聊提交 `text`，可同时提交模型选择和本轮引用。首轮选卡会成为持久化的首轮资料，续聊引用只把原文附在当前运行中，之后仅从历史接口恢复标签。
+收到 `conversation` 事件后，用其中的 ID 发起后续请求。续聊提交 `text`，可同时提交模型选择和本轮引用。首轮选卡会成为持久化的首轮资料，续聊引用随用户消息保存，历史接口返回原文快照。
 
 创建卷或章时，请求仍需提供正整数 `position`。画布使用候选稿中的建议序号填表，用户可以调整。成功创建后使用响应返回的正式 ID 更新候选关联。
 

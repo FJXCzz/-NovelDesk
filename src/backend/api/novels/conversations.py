@@ -85,7 +85,7 @@ class SendMessageRequest(BaseModel):
     attachments: list[ChatAttachment] = Field(
         default_factory=list,
         max_length=MAX_ATTACHMENTS,
-        description="仅本轮提供给模型参考的小说资料或聊天选区。聊天历史保留引用标签。",
+        description="小说资料、草稿或聊天选区。随消息保存原文，压缩前可持续引用。",
     )
 
 
@@ -193,7 +193,7 @@ async def send_message(
 @router.get(
     "/{conversation_id}/messages",
     summary="读取聊天历史",
-    description="读取会话已保存的用户消息、引用标签和助手文本。尚无检查点时返回空列表。",
+    description="读取会话已保存的用户消息、引用快照和助手文本。尚无检查点时返回空列表。",
     response_description="按会话顺序排列的聊天消息。",
     responses={
         404: {"description": "找不到当前小说下的会话。"},

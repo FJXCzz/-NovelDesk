@@ -173,7 +173,7 @@ class NovelApplication:
                     f"当前小说下找不到会话 {conversation_id}。"
                 )
 
-            references, attachment_context = await self._attachment_builder.build(
+            references = await self._attachment_builder.build(
                 self._novel_id, attachments or []
             )
             # 续聊从会话目录恢复能力，系统提示词随已有检查点恢复。
@@ -183,11 +183,6 @@ class NovelApplication:
                 self._repository,
                 self._skill_repository,
                 frozenset(capabilities.skill_ids),
-                model_context=(
-                    "以下是用户为本次消息引用的内容。\n\n" + attachment_context
-                    if attachment_context
-                    else ""
-                ),
             )
             saved_config = conversation.model_config
             async with self._model_profiles.changing_selection():
@@ -215,7 +210,7 @@ class NovelApplication:
                             f"当前小说下找不到会话 {conversation_id}。"
                         )
 
-            # 保存可供历史还原的引用标签。附件原文通过本轮运行上下文临时使用。
+            # 将原文快照和标签一起存入用户消息，聊天正文保持独立。
             metadata = {ATTACHMENT_METADATA_KEY: references} if references else {}
             messages = [HumanMessage(content=text, additional_kwargs=metadata)]
             async with aclosing(
@@ -332,7 +327,7 @@ class NovelApplication:
             messages = state.get("messages", [])
             record = state.get("compression", EMPTY_COMPRESSION)
             # 草稿和续聊附件只在提交时加入，本次查询使用已保存的消息。
-            prepared = prepare_model_messages(messages, record, "")
+            prepared = prepare_model_messages(messages, record)
             capabilities = AgentConfig.model_validate(conversation.agent_config)
             tools = select_tools(
                 capabilities.tool_names, with_skills=bool(capabilities.skill_ids)

@@ -16,5 +16,3 @@ class AgentRuntimeContext:
     skill_repository: SkillRepository
     # 会话首次发送选择的 ID，用于每次 Skill 读取前校验。
     allowed_skill_ids: frozenset[int]
-    # 本轮附带的资料，只用于实际模型请求。
-    model_context: str = ""

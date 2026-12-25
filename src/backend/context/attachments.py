@@ -1,8 +1,9 @@
-"""读取续聊附件，生成模型输入和可持久化的引用标签。"""
+"""读取续聊附件，保存发送时的引用快照。"""
 
 import json
-from typing import Annotated, Literal, TypedDict
+from typing import Annotated, Literal, NotRequired, TypedDict
 
+from langchain_core.messages import AnyMessage, HumanMessage
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, model_validator
 
 from ..storage.novel.repository import NovelRepository
@@ -73,12 +74,41 @@ class ChatAttachment(BaseModel):
 
 
 class AttachmentReference(TypedDict):
-    """历史中的引用信息，保留发送时的标签。"""
+    """历史中的引用信息，旧消息可能只有标签。"""
 
     kind: AttachmentKind
     label: str
+    content: NotRequired[str]
     resource_id: int | None
     draft: dict[str, str | int] | None
+
+
+def _block(number: int, label: str, content: str) -> str:
+    return f"## 引用 {number} · {label}\n{content}"
+
+
+def render_attachments(message: AnyMessage) -> AnyMessage:
+    """只在请求副本上展开快照。旧标签没有原文，不能用现在的资料冒充历史。"""
+    if (
+        not isinstance(message, HumanMessage)
+        or ATTACHMENT_METADATA_KEY not in message.additional_kwargs
+    ):
+        return message
+    extra = dict(message.additional_kwargs)
+    refs = extra.pop(ATTACHMENT_METADATA_KEY)
+    blocks = [
+        _block(i, ref["label"], ref["content"])
+        for i, ref in enumerate(refs, 1)
+        if "content" in ref
+    ]
+    content = message.content
+    if blocks:
+        content = (
+            message.text
+            + "\n\n以下是用户为本次消息引用的内容。\n\n"
+            + "\n\n".join(blocks)
+        )
+    return message.model_copy(update={"content": content, "additional_kwargs": extra})
 
 
 class AttachmentBuilder:
@@ -89,18 +119,17 @@ class AttachmentBuilder:
 
     async def build(
         self, novel_id: int, attachments: list[ChatAttachment]
-    ) -> tuple[list[AttachmentReference], str]:
-        """按输入顺序返回可持久化的标签，以及本轮给模型看的文字。"""
+    ) -> list[AttachmentReference]:
+        """按输入顺序保存原文。续聊时不重新读取可能已改变的资料。"""
         if len(attachments) > MAX_ATTACHMENTS:
             raise ValueError(f"每条消息最多引用 {MAX_ATTACHMENTS} 份资料。")
         references: list[AttachmentReference] = []
-        blocks: list[str] = []
         chars = 0
         for number, attachment in enumerate(attachments, start=1):
             label, content = await self._resolve(novel_id, attachment)
-            block = f"## 引用 {number} · {label}\n{content}"
+            block = _block(number, label, content)
             # 标题和段落间的两个换行也占用字符预算。
-            chars += len(block) + (2 if blocks else 0)
+            chars += len(block) + (2 if references else 0)
             if chars > MAX_ATTACHMENT_CHARS:
                 raise ValueError(
                     f"本次引用超过 {MAX_ATTACHMENT_CHARS} 字符，请减少引用或缩短选区。"
@@ -109,6 +138,7 @@ class AttachmentBuilder:
                 {
                     "kind": attachment.kind,
                     "label": label,
+                    "content": content,
                     "resource_id": attachment.resource_id,
                     "draft": (
                         {
@@ -120,8 +150,7 @@ class AttachmentBuilder:
                     ),
                 }
             )
-            blocks.append(block)
-        return references, "\n\n".join(blocks)
+        return references
 
     async def _resolve(
         self, novel_id: int, attachment: ChatAttachment

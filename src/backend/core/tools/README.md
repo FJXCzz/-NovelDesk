@@ -11,7 +11,7 @@
 | `propose_volume_outlines` | `items` 中每项包含建议卷序 `position`、`title`、`outline`。 |
 | `propose_chapter_outlines` | `items` 中每项包含建议章序 `position`、`title`、`outline`，可选 `volume_position` 为用户明确指定的所属卷序。 |
 
-`AgentRuntimeContext` 由应用层在每次运行时传入，包含小说 ID、小说和 Skill 仓储、会话允许读取的 Skill ID 集合，以及本轮引用文本。工具按该小说范围查询正式 ID，卡名出现多条匹配时返回失败，请用户确认。续聊的通用 `attachments` 可为提问或写作提供参考。候选设定卡通过 `target_name` 关联已有资料，用户也可在画布保存时选择要更新的资料。
+`AgentRuntimeContext` 由应用层在每次运行时传入，包含小说 ID、小说和 Skill 仓储、会话允许读取的 Skill ID 集合。工具按该小说范围查询正式 ID，卡名出现多条匹配时返回失败，请用户确认。续聊的通用 `attachments` 可为提问或写作提供参考。候选设定卡通过 `target_name` 关联已有资料，用户也可在画布保存时选择要更新的资料。
 
 章纲工具只为新章解析 `volume_position`。没指定归属卷时省略，只引用某卷同样留空。已有章节保留归卷。如果新章指定的卷尚未创建，该批候选会提示失败。
 

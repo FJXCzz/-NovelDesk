@@ -15,7 +15,6 @@ from ....context.compression import (
 )
 from ...llm.config import LLMConfig
 from ...llm.factory import create_model
-from ...runtime_context import AgentRuntimeContext
 from .messages import EMPTY_COMPRESSION, WRITING_PREFIX_MESSAGES, prepare_model_messages
 from .state import WritingAgentState
 
@@ -52,9 +51,7 @@ class CompressionMiddleware(AgentMiddleware):
         initial = self.before_model(state, runtime)
         record = state.get("compression", EMPTY_COMPRESSION)
         messages = state.get("messages", [])
-        model_messages = prepare_model_messages(
-            messages, record, _attachment_context(runtime)
-        )
+        model_messages = prepare_model_messages(messages, record)
         plan = plan_compression(
             messages,
             model_messages,
@@ -76,11 +73,6 @@ class CompressionMiddleware(AgentMiddleware):
             return initial
 
 
-def _attachment_context(runtime: Runtime) -> str:
-    context = runtime.context
-    return context.model_context if isinstance(context, AgentRuntimeContext) else ""
-
-
 class ModelMessagesMiddleware(AgentMiddleware):
     """将派生后的消息用于当次模型调用。"""
 
@@ -88,7 +80,6 @@ class ModelMessagesMiddleware(AgentMiddleware):
         messages = prepare_model_messages(
             request.messages,
             request.state.get("compression", EMPTY_COMPRESSION),
-            _attachment_context(request.runtime),
         )
         if messages is request.messages:
             return request
