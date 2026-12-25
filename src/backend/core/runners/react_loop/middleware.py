@@ -13,9 +13,13 @@ from ....context.compression import (
     plan_compression,
     summarize_compression,
 )
+from ....context.messages import (
+    EMPTY_COMPRESSION,
+    WRITING_PREFIX_MESSAGES,
+    prepare_model_messages,
+)
 from ...llm.config import LLMConfig
 from ...llm.factory import create_model
-from .messages import EMPTY_COMPRESSION, WRITING_PREFIX_MESSAGES, prepare_model_messages
 from .state import WritingAgentState
 
 logger = logging.getLogger(__name__)

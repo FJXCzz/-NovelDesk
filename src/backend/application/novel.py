@@ -18,11 +18,11 @@ from ..context.initial import (
     DEFAULT_RECENT_PROSE_CHARS,
     InitialContextBuilder,
 )
+from ..context.messages import EMPTY_COMPRESSION, prepare_model_messages
 from ..context.system_prompt import build_system_prompt
 from ..core.llm.config import LLMConfig
 from ..core.llm.factory import create_model
 from ..core.runners.react_loop.factory import create_writing_agent
-from ..core.runners.react_loop.messages import EMPTY_COMPRESSION, prepare_model_messages
 from ..core.runtime_context import AgentRuntimeContext
 from ..core.tools.registry import select_tools
 from ..storage.novel.models import Conversation

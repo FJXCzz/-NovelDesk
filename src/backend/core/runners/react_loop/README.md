@@ -1,6 +1,6 @@
 # ReAct 运行器
 
-`create_writing_agent()` 使用 LangChain 的 `create_agent()` 组装写作 Agent。`state.py` 定义消息和压缩记录的状态，`middleware.py` 补齐初始压缩记录，并在模型调用前使用 `messages.py` 生成本次请求的消息列表。
+`create_writing_agent()` 使用 LangChain 的 `create_agent()` 组装写作 Agent。`state.py` 定义消息和压缩记录的状态，`middleware.py` 补齐初始压缩记录，并在模型调用前使用 `context/messages.py` 生成本次请求的消息列表。
 
 写作 Agent 接收应用层注入的 `AgentRuntimeContext`。候选工具从中获得当前小说和仓储，Skill 读取工具取得 Skill 仓储与允许 ID 集合。模型调用中间件在消息副本上展开历史引用快照，并移除供界面使用的引用元数据。原始用户文字和引用全文随检查点保存。后续请求复用快照。`context_schema` 声明运行上下文的结构，每次运行的具体内容由应用层传入。工具清单由会话的 `agent_config` 决定，创建执行图时绑定；选中 Skills 时同时绑定 `load_skill`。
 
@@ -23,3 +23,6 @@
 ### 示例
 
 假设检查点的消息是 `[系统提示词, 首轮资料, 用户 A, 助手 A, 用户 B]`。如果记录中有摘要 S，且 `through_message_id` 指向「助手 A」，则本次模型收到 `[系统提示词, 首轮资料, 摘要 S, 用户 B]`。原始的「用户 A」和「助手 A」仍留在检查点里，聊天历史照常展示它们。若 B 同时带引用，在 B 被压缩之前，每次请求都会在 B 处展开该引用。
+
+
+消息准备统一由 context/messages.py 提供。中间件负责调用时机，历史展示和用量查询无需依赖 ReAct 的内部实现。

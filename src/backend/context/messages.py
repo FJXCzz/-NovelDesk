@@ -2,8 +2,8 @@
 
 from langchain_core.messages import AnyMessage
 
-from ....context.attachments import render_attachments
-from ....context.compression import CompressionRecord, build_model_messages
+from .attachments import render_attachments
+from .compression import CompressionRecord, build_model_messages
 
 # 首条是系统提示词，第二条是开聊时选入的小说资料。
 WRITING_PREFIX_MESSAGES = 2

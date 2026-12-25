@@ -10,11 +10,11 @@ from pydantic import Field
 
 from src.backend.application.conversations.reply_stream import stream_reply
 from src.backend.context.compression import build_model_messages, plan_compression
-from src.backend.core.runners.react_loop.factory import create_writing_agent
-from src.backend.core.runners.react_loop.messages import (
+from src.backend.context.messages import (
     EMPTY_COMPRESSION,
     prepare_model_messages,
 )
+from src.backend.core.runners.react_loop.factory import create_writing_agent
 from src.backend.core.runtime_context import AgentRuntimeContext
 
 PREFIX = [SystemMessage(content="系统提示"), HumanMessage(content="首轮资料")]
