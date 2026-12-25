@@ -115,19 +115,19 @@ class NovelRepository:
         async with self._session_factory() as session:
             return list(await session.scalars(statement))
 
-    async def find_setting_card_ids_by_name(
+    async def find_setting_cards_by_name(
         self, novel_id: int, names: Sequence[str]
-    ) -> dict[str, list[int]]:
+    ) -> dict[str, list[SettingCard]]:
         """按名称精确查找，保留同名结果供应用判断歧义。"""
         if not names:
             return {}
-        statement = select(SettingCard.name, SettingCard.id).where(
+        statement = select(SettingCard).where(
             SettingCard.novel_id == novel_id, SettingCard.name.in_(names)
         )
         async with self._session_factory() as session:
-            matches: dict[str, list[int]] = {}
-            for name, card_id in await session.execute(statement):
-                matches.setdefault(name, []).append(card_id)
+            matches: dict[str, list[SettingCard]] = {}
+            for card in await session.scalars(statement):
+                matches.setdefault(card.name, []).append(card)
             return matches
 
     async def update_setting_card(

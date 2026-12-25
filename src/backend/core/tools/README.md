@@ -1,12 +1,13 @@
 # Agent 工具
 
-`proposals.py` 提供五个提交候选的业务工具，三个写作预设都可以按会话选择。
+`proposals.py` 提供六个提交候选的业务工具，三个写作预设都可以按会话选择。
 
 | 工具 | 模型填写的参数 |
 | --- | --- |
 | `propose_prose` | 已有章节的章序 `position` 和完整正文 `content`。 |
 | `propose_overview` | 当前小说的完整概况 `overview`。 |
-| `propose_setting_cards` | `items` 中每项包含 `kind`、`name`、`description`、`current_state`。更新已有卡时填写原名 `target_name`，新增时省略。 |
+| `propose_setting_cards` | `items` 中每项包含 `kind`、`name`、`description`、可选的 `default_load`。修改填原名 `target_name`，保留状态。新增省略原名，状态为空。未指定默认加载时沿用原值，新卡关闭。 |
+| `propose_setting_card_states` | 每项仅填 `target_name` 与完整的 `current_state`。仅支持已有卡，空对象会清空状态。 |
 | `propose_volume_outlines` | `items` 中每项包含建议卷序 `position`、`title`、`outline`。 |
 | `propose_chapter_outlines` | `items` 中每项包含建议章序 `position`、`title`、`outline`，可选 `volume_position` 为用户明确指定的所属卷序。 |
 

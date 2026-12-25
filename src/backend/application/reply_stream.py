@@ -102,13 +102,24 @@ class _Proposal:
         for index, item in enumerate(items):
             if index in self.displayed or not isinstance(item, dict):
                 continue
-            if not isinstance(item.get("kind"), str) or not isinstance(
+            # 状态工具仅提交原名和状态，完整基础资料会在 ready 时补齐。
+            if isinstance(item.get("current_state"), dict) and isinstance(
+                item.get("target_name"), str
+            ):
+                preview = {
+                    "name": item["target_name"],
+                    "current_state": item["current_state"],
+                }
+            elif isinstance(item.get("kind"), str) and isinstance(
                 item.get("name"), str
             ):
+                preview = {
+                    key: item[key]
+                    for key in ("kind", "name", "description", "default_load")
+                    if key in item
+                }
+            else:
                 continue
-            preview = {
-                key: value for key, value in item.items() if key != "target_name"
-            }
             self.displayed[index] = preview
             events.append(
                 self.event(

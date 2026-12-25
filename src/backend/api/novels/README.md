@@ -182,3 +182,6 @@ data: {"type":"canvas_proposal","phase":"ready","proposal_id":"p1","kind":"chapt
 收到 `conversation` 事件后，用其中的 ID 发起后续请求。续聊提交 `text`，可同时提交模型选择和本轮引用。首轮选卡会成为持久化的首轮资料，续聊引用只把原文附在当前运行中，之后仅从历史接口恢复标签。
 
 创建卷或章时，请求仍需提供正整数 `position`。画布使用候选稿中的建议序号填表，用户可以调整。成功创建后使用响应返回的正式 ID 更新候选关联。
+
+
+设定卡 POST 可传 default_load，默认 false。PATCH 省略该字段时保留原值。两种卡片工具共用 setting_card，状态预览只含 name 和 current_state，ready 含整卡与目标 card_id（新卡除外）。

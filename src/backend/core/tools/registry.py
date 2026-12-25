@@ -8,6 +8,7 @@ from .proposals import (
     propose_chapter_outlines,
     propose_overview,
     propose_prose,
+    propose_setting_card_states,
     propose_setting_cards,
     propose_volume_outlines,
 )
@@ -19,7 +20,8 @@ _TOOLS = {
     for tool, display_name in (
         (propose_prose, "生成正文"),
         (propose_overview, "生成故事概况"),
-        (propose_setting_cards, "生成设定卡"),
+        (propose_setting_cards, "创作设定卡"),
+        (propose_setting_card_states, "更新设定卡状态"),
         (propose_volume_outlines, "生成卷纲"),
         (propose_chapter_outlines, "生成章纲"),
     )

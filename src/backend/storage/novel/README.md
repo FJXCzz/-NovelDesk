@@ -22,3 +22,6 @@
 
 
 setting_cards.default_load 为非空布尔列，默认 false。旧库升级见项目根目录 README。
+
+
+find_setting_cards_by_name 在当前小说内批量查询完整卡片并按名称分组，同名返回多项，由工具拒绝歧义。

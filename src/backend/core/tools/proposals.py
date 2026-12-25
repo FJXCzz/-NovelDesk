@@ -19,31 +19,34 @@ PROPOSAL_KINDS: dict[str, ProposalKind] = {
     "propose_prose": "prose",
     "propose_overview": "overview",
     "propose_setting_cards": "setting_card",
+    "propose_setting_card_states": "setting_card",
     "propose_volume_outlines": "volume_outline",
     "propose_chapter_outlines": "chapter_outline",
 }
 
 
-class CardContent(BaseModel):
-    """与画布设定卡表单对应的候选内容。"""
+class CardProposal(BaseModel, extra="forbid"):
+    """模型只填写基础资料，当前状态由后端补齐。"""
 
     kind: Annotated[CardKind, Field(description="设定卡的类别，例如人物、地点或势力。")]
     name: Annotated[NonEmpty, Field(description="候选卡的名称，改名时填新名称。")]
     description: str = Field(
         default="", description="卡片的基础设定，例如身份、性格和经历。"
     )
-    current_state: dict[str, str] = Field(
-        default_factory=dict,
-        description="当前剧情中的状态，用键值记录，例如伤势或物品归属。",
+    default_load: bool | None = Field(
+        default=None, description="新会话是否默认勾选。省略时新卡关闭，已有卡保持原值。"
+    )
+    target_name: NonEmpty | None = Field(
+        default=None, description="修改已保存的卡时填原卡名称。新建时省略。"
     )
 
 
-class CardProposal(CardContent):
-    """原卡名称用于定位，新名称独立保存在 name。"""
+class CardStateProposal(BaseModel, extra="forbid"):
+    """仅允许指定已有卡及其完整的新状态。"""
 
-    target_name: NonEmpty | None = Field(
-        default=None,
-        description="重写已保存的卡时填原卡名称。新建候选时省略。",
+    target_name: NonEmpty = Field(description="当前小说内唯一匹配的已保存设定卡名称。")
+    current_state: dict[str, str] = Field(
+        description="完整当前状态，保留仍有效的键值。空对象会清空状态。"
     )
 
 
@@ -121,34 +124,63 @@ async def propose_overview(
 async def propose_setting_cards(
     items: Annotated[
         list[CardProposal],
-        Field(min_length=1, description="一张或多张完整的设定卡候选。"),
+        Field(min_length=1, description="一张或多张卡的完整基础资料。"),
     ],
     runtime: ToolRuntime[AgentRuntimeContext],
 ) -> str:
-    """用户要求生成或改写设定卡时，提交一张或多张完整候选。
-    改写已保存的卡时，target_name 填原卡名称，name 填新版名称。新建卡时省略
-    target_name。用户只询问或点评设定时，直接回复。
+    """用户明确要求创建或修改设定卡基础资料时调用。新建省略 target_name，修改填原名。
+    填写完整基础设定，按用户要求设置默认加载。新卡状态为空，已有卡保留状态。
+    只讨论时直接回复。本工具不能更新当前状态。
     """
-    context = runtime.context
+    return await _submit_cards(runtime, items)
 
-    # 新名称属于候选内容。按原名批量查询，保留同名结果以便提示确认。
+
+@tool
+async def propose_setting_card_states(
+    items: Annotated[
+        list[CardStateProposal],
+        Field(min_length=1, description="已有卡及其完整新状态。"),
+    ],
+    runtime: ToolRuntime[AgentRuntimeContext],
+) -> str:
+    """仅在用户要求更新已有设定卡当前状态时调用。按原名定位，保留仍有效的状态。
+    缺少原状态时先请用户引用卡片，除非用户明确要求完整替换或清空。不能新建卡或修改基础设定。
+    """
+    return await _submit_cards(runtime, items)
+
+
+async def _submit_cards(
+    runtime: ToolRuntime[AgentRuntimeContext],
+    items: list[CardProposal] | list[CardStateProposal],
+) -> str:
+    """按原名批量定位，整批验证成功后才向画布提交，仅读取正式资料。"""
+    context = runtime.context
     names = [item.target_name.strip() for item in items if item.target_name is not None]
-    card_ids = await context.repository.find_setting_card_ids_by_name(
-        context.novel_id, names
-    )
+    cards = await context.repository.find_setting_cards_by_name(context.novel_id, names)
     candidates = []
     for item in items:
-        candidate = {"data": item.model_dump(exclude={"target_name"})}
-        if item.target_name is not None:
-            target_name = item.target_name.strip()
-            matches = card_ids.get(target_name, [])
-            if len(matches) != 1:
-                detail = "找不到" if not matches else "存在多张同名"
-                return _failed(
-                    runtime, f"{detail}设定卡「{target_name}」，请让用户确认目标。"
-                )
-            candidate["target"] = {"card_id": matches[0]}
-        candidates.append(candidate)
+        if item.target_name is None:
+            data = item.model_dump(exclude={"target_name"}, exclude_none=True)
+            data.setdefault("default_load", False)
+            candidates.append({"data": {**data, "current_state": {}}})
+            continue
+
+        name = item.target_name.strip()
+        matches = cards.get(name, [])
+        if len(matches) != 1:
+            detail = "找不到" if not matches else "存在多张同名"
+            return _failed(runtime, f"{detail}设定卡「{name}」，请让用户确认目标。")
+        card = matches[0]
+        # 参数模型限定可修改字段，只合并到副本，避免修改正式资料。
+        data = {
+            "kind": card.kind,
+            "name": card.name,
+            "description": card.description,
+            "default_load": card.default_load,
+            "current_state": dict(card.current_state),
+        }
+        data.update(item.model_dump(exclude={"target_name"}, exclude_none=True))
+        candidates.append({"target": {"card_id": card.id}, "data": data})
     return _ready(runtime, candidates)
 
 
