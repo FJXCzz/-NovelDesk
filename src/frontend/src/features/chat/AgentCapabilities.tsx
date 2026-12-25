@@ -1,6 +1,6 @@
-import type { AgentConfig, SkillSummary, ToolSummary } from './types'
-import { Feedback } from './ui'
-import './capabilities.css'
+import type { AgentConfig, SkillSummary, ToolSummary } from '../../shared/types'
+import { Feedback } from '../../shared/components/ui'
+import '../../shared/styles/capabilities.css'
 
 export function AgentCapabilities({ tools, skills, value, onChange, busy, loading, error }: {
   tools: ToolSummary[]

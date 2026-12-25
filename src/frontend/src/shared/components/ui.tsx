@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { AlertCircle, GripVertical, LoaderCircle, Plus, X } from 'lucide-react'
 import { Group, Panel, Separator } from 'react-resizable-panels'
-import { errorText } from './api'
+import { errorText } from '../api/client'
 
 export function Feedback({ error, loading, children }: { error?: unknown; loading?: boolean; children?: ReactNode }) {
   if (error) return <div role="alert" className="feedback error"><AlertCircle size={17} />{errorText(error)}</div>

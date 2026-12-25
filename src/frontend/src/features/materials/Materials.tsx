@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, FilePlus2, Pencil, Paperclip, RotateCw, Trash2 } from 'lucide-react'
-import { api, novelPath } from './api'
-import { MarkdownContent } from './MarkdownContent'
-import { useDialog } from './Dialogs'
-import { kindKeys, kinds, type Attachment, type Card, type Chapter, type DraftData, type Kind, type Novel, type Resource, type Volume } from './types'
-import { cardKinds, Feedback, IconButton } from './ui'
+import { api, novelPath } from '../../shared/api/client'
+import { MarkdownContent } from '../../shared/components/MarkdownContent'
+import { useDialog } from '../../shared/components/Dialogs'
+import { kindKeys, kinds, type Attachment, type Card, type Chapter, type DraftData, type Kind, type Novel, type Resource, type Volume } from '../../shared/types'
+import { cardKinds, Feedback, IconButton } from '../../shared/components/ui'
 
 export const materialList = (kind: Kind) =>
   kind === 'setting_card' ? '/setting-cards' : kind === 'volume_outline' ? '/volumes' : '/chapters'

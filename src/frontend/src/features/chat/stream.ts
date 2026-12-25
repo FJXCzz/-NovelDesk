@@ -1,5 +1,5 @@
-import { checkResponse } from './api'
-import { kinds, type Draft, type DraftData, type Kind, type Target, type Message, type ToolFields, type ToolRecord } from './types'
+import { checkResponse } from '../../shared/api/client'
+import { kinds, type Draft, type DraftData, type Kind, type Target, type Message, type ToolFields, type ToolRecord } from '../../shared/types'
 
 type Item = { item_index: number; data: DraftData; target?: Target }
 type Proposal = { type: 'canvas_proposal'; kind: Kind; proposal_id: string }

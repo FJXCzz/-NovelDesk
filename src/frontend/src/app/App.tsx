@@ -1,14 +1,14 @@
 import { lazy, Suspense, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BookOpen, LibraryBig, Settings2 } from 'lucide-react'
-import { api } from './api'
-import { Library } from './Library'
-import { readPreference, savePreference } from './preferences'
-import { Settings } from './Settings'
-import type { Novel } from './types'
-import { Feedback } from './ui'
+import { api } from '../shared/api/client'
+import { Library } from '../features/library/Library'
+import { readPreference, savePreference } from '../shared/utils/preferences'
+import { Settings } from '../features/settings/Settings'
+import type { Novel } from '../shared/types'
+import { Feedback } from '../shared/components/ui'
 
-const Workspace = lazy(() => import('./Workspace').then(({ Workspace }) => ({ default: Workspace })))
+const Workspace = lazy(() => import('../features/workspace/Workspace').then(({ Workspace }) => ({ default: Workspace })))
 
 type Page = 'library' | 'workspace' | 'settings'
 

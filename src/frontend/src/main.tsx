@@ -1,9 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { App } from './App'
-import { DialogProvider } from './Dialogs'
-import './styles.css'
+import { App } from './app/App'
+import { DialogProvider } from './shared/components/Dialogs'
+import './shared/styles/global.css'
 
 const client = new QueryClient({ defaultOptions: {
   queries: { retry: false, refetchOnWindowFocus: false, staleTime: 30_000 },

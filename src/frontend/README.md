@@ -107,6 +107,8 @@ npm.cmd run preview
 
 ## 代码分工
 
+入口 main.tsx 挂载查询缓存和弹窗服务。app/App.tsx 负责页面切换。src/features 下按功能分为 library、workspace、chat、canvas、materials 和 settings。src/shared 下放跨模块复用的组件、HTTP 客户端、类型、偏好存取和基础样式。测试通过实际模块路径导入。
+
 | 文件 | 职责 |
 | --- | --- |
 | `src/App.tsx`、`Library.tsx`、`Settings.tsx` | 网页入口、小说库、全局模型配置、提示词版本和 Skills 设置入口。 |

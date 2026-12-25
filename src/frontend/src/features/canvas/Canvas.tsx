@@ -3,12 +3,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Archive, Check, Eye, BookOpen, ChevronDown, FileText, LoaderCircle, Paperclip, Plus, Redo2, Save, Sparkles, Trash2, Undo2, X,
 } from 'lucide-react'
-import { api, novelPath } from './api'
+import { api, novelPath } from '../../shared/api/client'
 import { draftAttachment, draftTitle, groupKey, officialId, saveDraft, updateAfterSave, useDraftEdits } from './canvas-drafts'
-import { MarkdownContent } from './MarkdownContent'
-import { useDialog } from './Dialogs'
-import { fieldFor, kindKeys, kinds, type Attachment, type Card, type Draft, type DraftData, type Kind, type Novel, type Volume } from './types'
-import { cardKinds, Feedback, IconButton } from './ui'
+import { MarkdownContent } from '../../shared/components/MarkdownContent'
+import { useDialog } from '../../shared/components/Dialogs'
+import { fieldFor, kindKeys, kinds, type Attachment, type Card, type Draft, type DraftData, type Kind, type Novel, type Volume } from '../../shared/types'
+import { cardKinds, Feedback, IconButton } from '../../shared/components/ui'
 import './canvas.css'
 
 export { useDraftEdits } from './canvas-drafts'

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { ArrowRight, BookOpen, LibraryBig, Plus, RotateCw } from 'lucide-react'
-import type { Novel } from './types'
-import { Feedback, IconButton } from './ui'
+import type { Novel } from '../../shared/types'
+import { Feedback, IconButton } from '../../shared/components/ui'
 
 const coverColors = ['moss', 'clay', 'ink', 'honey'] as const
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium' })

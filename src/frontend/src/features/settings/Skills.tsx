@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Save, Trash2 } from 'lucide-react'
-import { api } from './api'
-import { useDialog } from './Dialogs'
-import type { Skill, SkillInput, SkillSummary } from './types'
-import { Feedback } from './ui'
-import './capabilities.css'
+import { api } from '../../shared/api/client'
+import { useDialog } from '../../shared/components/Dialogs'
+import type { Skill, SkillInput, SkillSummary } from '../../shared/types'
+import { Feedback } from '../../shared/components/ui'
+import '../../shared/styles/capabilities.css'
 
 const endpoint = '/settings/skills'
 const emptySkill: SkillInput = { name: '', description: '', content: '' }

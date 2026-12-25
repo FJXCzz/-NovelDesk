@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import { appendChatEvent, finishChat } from '../src/stream'
-import type { Message } from '../src/types'
+import { appendChatEvent, finishChat } from '../src/features/chat/stream'
+import type { Message } from '../src/shared/types'
 
 const start = { type: 'tool_call', phase: 'start', call_id: 'a', name: 'load_skill', args: { skill_id: 1 } } as const
 const done = { type: 'tool_call', phase: 'completed', call_id: 'a', name: 'load_skill', result: '指南' } as const

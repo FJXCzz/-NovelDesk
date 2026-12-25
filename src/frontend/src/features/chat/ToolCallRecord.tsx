@@ -1,7 +1,7 @@
 import { Check, ChevronRight, CircleAlert, LoaderCircle } from 'lucide-react'
 import { useState } from 'react'
-import { MarkdownContent } from './MarkdownContent'
-import type { ToolRecord } from './types'
+import { MarkdownContent } from '../../shared/components/MarkdownContent'
+import type { ToolRecord } from '../../shared/types'
 
 const tools: Record<string, string> = {
   load_skill: '加载 Skill', propose_prose: '生成正文候选', propose_overview: '生成故事概况候选',

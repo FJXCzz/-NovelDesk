@@ -4,18 +4,18 @@ import { createPortal } from 'react-dom'
 import {
   ArrowUp, BookOpen, ChevronDown, LoaderCircle, Maximize2, MessageCircle, Minimize2, PanelLeft, Paperclip, Pencil, Plus, Trash2, X,
 } from 'lucide-react'
-import { MarkdownContent } from './MarkdownContent'
-import { useDialog } from './Dialogs'
+import { MarkdownContent } from '../../shared/components/MarkdownContent'
+import { useDialog } from '../../shared/components/Dialogs'
 import { AgentCapabilities, SavedCapabilities } from './AgentCapabilities'
-import { api, errorText, novelPath } from './api'
+import { api, errorText, novelPath } from '../../shared/api/client'
 import { ToolCallRecord } from './ToolCallRecord'
 import { appendChatEvent, finishChat, streamChat, type ProposalEvent } from './stream'
 import {
   kinds, kindKeys, presets, type Attachment, type Card, type Chapter, type Conversation,
   type Kind, type Message, type Novel, type Preset, type ProfileCatalog, type Volume,
   type AgentConfig, type SkillSummary, type ToolSummary,
-} from './types'
-import { Feedback, IconButton } from './ui'
+} from '../../shared/types'
+import { Feedback, IconButton } from '../../shared/components/ui'
 import './chat.css'
 
 type ContextUsage = { estimated_input_tokens: number; compression_trigger_tokens: number }

@@ -1,7 +1,7 @@
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from './api'
-import { Feedback } from './ui'
+import { api } from '../../shared/api/client'
+import { Feedback } from '../../shared/components/ui'
 
 type CompressionSettings = {
   compression_trigger_tokens: number

@@ -2,7 +2,7 @@ import { Fragment, useCallback, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { GripVertical } from 'lucide-react'
 import { Group, Panel, Separator, type Layout } from 'react-resizable-panels'
-import { readPreference, savePreference } from './preferences'
+import { readPreference, savePreference } from '../../shared/utils/preferences'
 
 export type PaneId = 'chat' | 'materials' | 'canvas'
 export const paneOrder: PaneId[] = ['chat', 'materials', 'canvas']

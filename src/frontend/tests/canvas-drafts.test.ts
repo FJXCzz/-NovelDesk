@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
-import { draftAttachment, saveDraft, updateAfterSave } from '../src/canvas-drafts'
-import type { Draft } from '../src/types'
+import { draftAttachment, saveDraft, updateAfterSave } from '../src/features/canvas/canvas-drafts'
+import type { Draft } from '../src/shared/types'
 
 const draft: Draft = {
   key: 'proposal:0', kind: 'chapter_outline', label: '第一章',

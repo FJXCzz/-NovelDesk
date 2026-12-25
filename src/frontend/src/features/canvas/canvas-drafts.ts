@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
-import { api, novelPath } from './api'
-import { fieldFor, kinds, type Attachment, type Draft, type DraftData, type Target } from './types'
+import { api, novelPath } from '../../shared/api/client'
+import { fieldFor, kinds, type Attachment, type Draft, type DraftData, type Target } from '../../shared/types'
 
 const HISTORY_LIMIT = 40
 

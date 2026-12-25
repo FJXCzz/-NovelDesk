@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseReasoningEfforts, reasoningPresets } from '../src/reasoning-presets'
+import { parseReasoningEfforts, reasoningPresets } from '../src/features/settings/reasoning-presets'
 
 describe('思考强度预设', () => {
   it('预设 ID 唯一，默认强度属于对应的可选集合', () => {
