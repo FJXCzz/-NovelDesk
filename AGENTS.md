@@ -2,11 +2,13 @@
 
 ## 开始前
 
-1. 先读根目录 [README](README.md) 了解使用流程与架构，再按任务查阅[后端](src/backend/README.md)、[前端](src/frontend/README.md) 和相关包的 README。沿实际调用链核对代码和测试。文档过时时随改动一起修正。
+1. 先读根目录 [README](README.md) 了解使用流程与架构，再按任务查阅[后端](backend/README.md)、[前端](frontend/README.md) 和相关包的 README。沿实际调用链核对代码和测试。文档过时时随改动一起修正。
 2. 查看 `git status --short`，保留用户已有改动。讨论方案时先说明判断和取舍，用户要求先讨论时不要改文件。讲解陌生 API 时说明调用者、输入、返回值和副作用。
 3. 优先复用已有框架和仓储。新增抽象时说明它解决了什么重复或依赖问题。复杂逻辑用中文注释解释原因和边界。
 
 ## 修改前核对职责
+
+后端包路径以 `backend/src/noveldesk/` 为基准，前端源码以 `frontend/src/` 为基准。启动目录变化时保留仓库根目录的 `data/`。
 
 - `api/` 处理请求校验、HTTP 响应和 SSE 编码。简单资料读写可直接调仓储。涉及会话、模型选择、检查点等多方协调时走 `application/`。
 - `context/` 负责提示词、首轮资料、引用和历史压缩。`core/` 负责模型工厂、运行器和工具。`storage/` 负责数据库表、查询、事务及约束异常。应用层决定业务规则。
@@ -16,13 +18,13 @@
 
 ## 前端协作
 
-- 先读 [前端代码分工](src/frontend/README.md#代码分工)。页面切换放在 app，业务组件和 Hook 放在对应 features 目录。shared 保留跨功能复用的能力，避免反向依赖页面。
+- 先读 [前端代码分工](frontend/README.md#代码分工)。页面切换放在 app，业务组件和 Hook 放在对应 features 目录。shared 保留跨功能复用的能力，避免反向依赖页面。
 - 交互状态就近维护，跨栏引用与草稿由工作区协调，服务端数据通过 TanStack Query 复用。改动流式回复时同时检查会话切换、候选合并、异常收尾和历史恢复。
 - 保持隐藏栏目的组件状态，移动样式时核对共用选择器和加载顺序。
 
 ## 数据与验证
 
 - 不读取或提交真实密钥、小说数据库、检查点或备份。测试使用临时目录和模拟模型。表结构变化需说明已有库升级路径，在临时库验证，避免重建用户数据库。
-- 后端测试放在 `src/backend/tests/`，前端测试放在 `src/frontend/tests/`。行为变更补回归测试，更新对应包 README。启动、架构或用户流程变化时同步根文档。
-- 在根目录用 `uv sync --locked` 和 `npm --prefix src/frontend ci` 安装依赖，再运行 `uv run --locked pre-commit install`。提交前确保两套回归测试通过，检查命令见根 README。前端改动另运行 `npm --prefix src/frontend run build`。
+- 后端测试放在 `backend/tests/`，前端测试放在 `frontend/tests/`。行为变更补回归测试，更新对应包 README。启动、架构或用户流程变化时同步根文档。
+- 在根目录用 `uv sync --project backend --locked` 和 `npm --prefix frontend ci` 安装依赖，再运行 `uv run --project backend --locked pre-commit install`。提交前确保两套回归测试通过，检查命令见根 README。前端改动另运行 `npm --prefix frontend run build`。
 - 提交前检查暂存差异，按独立功能分批提交。不要跳过钩子。只有用户明确要求时才推送远端。

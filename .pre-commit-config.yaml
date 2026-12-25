@@ -3,23 +3,23 @@ repos:
     hooks:
       - id: ruff-check
         name: Ruff lint
-        entry: uv run --locked ruff check --fix
+        entry: uv run --project backend --locked ruff check --fix
         language: system
         types: [python]
       - id: ruff-format
         name: Ruff format
-        entry: uv run --locked ruff format
+        entry: uv run --project backend --locked ruff format
         language: system
         types: [python]
       - id: backend-regression
         name: Backend regression tests
-        entry: uv run --locked python -m unittest discover -s src/backend/tests
+        entry: uv run --project backend --locked python -m unittest discover -s backend/tests
         language: system
         pass_filenames: false
         always_run: true
       - id: frontend-regression
         name: Frontend regression tests
-        entry: npm --prefix src/frontend test
+        entry: npm --prefix frontend test
         language: system
         pass_filenames: false
         always_run: true

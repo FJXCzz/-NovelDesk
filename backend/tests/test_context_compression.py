@@ -8,14 +8,14 @@ from langchain_core.messages.utils import count_tokens_approximately
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import Field
 
-from src.backend.application.conversations.reply_stream import stream_reply
-from src.backend.context.compression import build_model_messages, plan_compression
-from src.backend.context.messages import (
+from noveldesk.application.conversations.reply_stream import stream_reply
+from noveldesk.context.compression import build_model_messages, plan_compression
+from noveldesk.context.messages import (
     EMPTY_COMPRESSION,
     prepare_model_messages,
 )
-from src.backend.core.runners.react_loop.factory import create_writing_agent
-from src.backend.core.runtime_context import AgentRuntimeContext
+from noveldesk.core.runners.react_loop.factory import create_writing_agent
+from noveldesk.core.runtime_context import AgentRuntimeContext
 
 PREFIX = [SystemMessage(content="系统提示"), HumanMessage(content="首轮资料")]
 TOOL_TURN = [
@@ -152,7 +152,7 @@ class CompressionStreamTests(IsolatedAsyncioTestCase):
         runtime = AgentRuntimeContext(1, None, None, frozenset())
 
         with patch(
-            "src.backend.core.runners.react_loop.middleware.create_model",
+            "noveldesk.core.runners.react_loop.middleware.create_model",
             return_value=summary,
         ):
             first_events = [

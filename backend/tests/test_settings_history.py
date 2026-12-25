@@ -8,31 +8,31 @@ from unittest.mock import AsyncMock
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from sqlalchemy.exc import IntegrityError
 
-from src.backend.application.novel import NovelApplication
-from src.backend.application.settings import (
+from noveldesk.application.novel import NovelApplication
+from noveldesk.application.settings import (
     SettingsConflictError,
     SettingsItemNotFoundError,
 )
-from src.backend.application.settings.model_profiles import (
+from noveldesk.application.settings.model_profiles import (
     ModelProfileInput,
     ModelProfiles,
 )
-from src.backend.application.settings.prompts import PromptSettings, PromptVersion
-from src.backend.storage.database import (
+from noveldesk.application.settings.prompts import PromptSettings, PromptVersion
+from noveldesk.storage.database import (
     create_db_engine,
     create_session_factory,
     init_db,
 )
-from src.backend.storage.exceptions import (
+from noveldesk.storage.exceptions import (
     DuplicateSkillName,
     MissingParent,
     OrderConflict,
 )
-from src.backend.storage.novel.repository import NovelRepository
-from src.backend.storage.settings.model_profiles import ModelProfileRepository
-from src.backend.storage.settings.prompts import PromptVersionRepository
-from src.backend.storage.settings.seed import seed_default_prompts
-from src.backend.storage.settings.skills import SkillRepository
+from noveldesk.storage.novel.repository import NovelRepository
+from noveldesk.storage.settings.model_profiles import ModelProfileRepository
+from noveldesk.storage.settings.prompts import PromptVersionRepository
+from noveldesk.storage.settings.seed import seed_default_prompts
+from noveldesk.storage.settings.skills import SkillRepository
 
 
 class SettingsHistoryTests(IsolatedAsyncioTestCase):
@@ -151,7 +151,7 @@ class SettingsHistoryTests(IsolatedAsyncioTestCase):
 
     def test_reject_reserved_options(self):
 
-        from src.backend.core.llm.config import LLMConfig
+        from noveldesk.core.llm.config import LLMConfig
 
         with self.assertRaisesRegex(ValueError, "config_prefix"):
             LLMConfig(

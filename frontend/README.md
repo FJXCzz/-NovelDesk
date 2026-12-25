@@ -4,19 +4,19 @@ NovelDesk 是小说写作工作台。会话用于构思和生成，小说资料�
 
 ## 在 Windows 本机运行
 
-直接双击仓库根目录的 [start.cmd](../../start.cmd)，或在 PowerShell 中运行 `.\start.cmd`。脚本检查 uv 和 npm。首次缺少前端依赖时会按锁文件安装，后端依赖由 `uv run --locked` 同步。前后端各打开一个终端显示日志，等两边都启动后，访问 <http://127.0.0.1:5173/>。停止时在两个终端分别按 Ctrl+C。更新前端锁文件后，可在前端目录手动运行一次 `npm.cmd ci`。
+直接双击仓库根目录的 [start.cmd](../start.cmd)，或在 PowerShell 中运行 `.\start.cmd`。脚本检查 uv 和 npm。首次缺少前端依赖时会按锁文件安装，后端依赖由 `uv run --project backend --locked` 同步。前后端各打开一个终端显示日志，等两边都启动后，访问 <http://127.0.0.1:5173/>。停止时在两个终端分别按 Ctrl+C。更新前端锁文件后，可在前端目录手动运行一次 `npm.cmd ci`。
 
 也可以分别启动。前端使用 Node.js、npm、React、TypeScript 和 Vite。开发验证使用 Node.js 24。先从 NovelDesk 仓库根目录启动 FastAPI。
 
 ```powershell
-uv sync
-uv run uvicorn src.backend.main:app --host 127.0.0.1 --port 8000
+uv sync --project backend --locked
+uv run --project backend --locked uvicorn noveldesk.main:app --host 127.0.0.1 --port 8000
 ```
 
 在另一个 PowerShell 窗口，从仓库根目录进入前端目录。
 
 ```powershell
-cd src/frontend
+cd frontend
 npm.cmd ci
 npm.cmd run dev
 ```
@@ -25,7 +25,7 @@ npm.cmd run dev
 
 API Key 以明文保存在本机 `data/noveldesk.sqlite` 的模型配置中。再次编辑时留空表示保留原 Key，填写新 Key 表示替换，也可以勾选「清除已保存的 Key」。清除后需要重新填写 Key 才能调用该模型。根目录下的 `data/` 已被 Git 忽略。
 
-Vite 将浏览器发出的 `/api/*` 请求转发给 `http://127.0.0.1:8000`，转发时去掉 `/api` 前缀。后端地址不同时，可在 `src/frontend/.env.local` 中设置 `NOVELDESK_API_TARGET=http://127.0.0.1:8001`，再启动前端。该地址只用于开发服务器和本机预览。
+Vite 将浏览器发出的 `/api/*` 请求转发给 `http://127.0.0.1:8000`，转发时去掉 `/api` 前缀。后端地址不同时，可在 `frontend/.env.local` 中设置 `NOVELDESK_API_TARGET=http://127.0.0.1:8001`，再启动前端。该地址只用于开发服务器和本机预览。
 
 ```powershell
 npm.cmd test
@@ -126,7 +126,7 @@ npm.cmd run preview
 - **聊天**。useChat 按会话保存输入、模型选择和运行中的回复。收到文字和工具记录时更新消息列表。候选事件通过工作区交给画布处理。切换会话后，原来的流仍按原会话 ID 写入。
 - **局部交互**。右键菜单、长消息展开、选区和表单文字由对应组件管理。部分界面偏好写入浏览器存储。刷新前请保存重要草稿，恢复聊天记录不会重建画布。
 
-后端字段和错误说明见 [小说 API](../backend/api/novels/README.md) 和 [设置 API](../backend/api/settings/README.md)。
+后端字段和错误说明见 [小说 API](../backend/src/noveldesk/api/novels/README.md) 和 [设置 API](../backend/src/noveldesk/api/settings/README.md)。
 
 
 设定卡在画布中可勾选默认加载。新建大纲和正文会话时预选这些卡，可取消或清空。新书构思不加载卡片。
@@ -151,4 +151,4 @@ npm.cmd run preview
 
 ### 回归测试
 
-前端测试统一放在 [tests/](tests/)，以 `.test.ts` 或 `.test.tsx` 结尾，通过 `../src/` 导入源码。在前端目录运行 `npm test`，或从项目根目录运行 `npm --prefix src/frontend test`。构建时 TypeScript 也检查测试文件。
+前端测试统一放在 [tests/](tests/)，以 `.test.ts` 或 `.test.tsx` 结尾，通过 `../src/` 导入源码。在前端目录运行 `npm test`，或从项目根目录运行 `npm --prefix frontend test`。构建时 TypeScript 也检查测试文件。

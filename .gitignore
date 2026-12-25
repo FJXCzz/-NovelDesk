@@ -13,6 +13,7 @@ dist/
 !.env.example
 
 /data/
+/backend/data/
 *.sqlite
 *.sqlite-*
 *.sqlite3

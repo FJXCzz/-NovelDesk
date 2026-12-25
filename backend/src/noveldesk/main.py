@@ -29,8 +29,11 @@ from .storage.settings.prompts import PromptVersionRepository
 from .storage.settings.seed import seed_default_prompts
 from .storage.settings.skills import SkillRepository
 
+# 源码位于 backend/src/noveldesk，启动目录变化时仍使用仓库原有的数据库。
+DEFAULT_DATA_DIR = Path(__file__).resolve().parents[3] / "data"
 
-def create_app(data_dir: str | Path = "data") -> FastAPI:
+
+def create_app(data_dir: str | Path = DEFAULT_DATA_DIR) -> FastAPI:
     """创建应用，启动时使用指定目录下的 SQLite 文件。"""
     directory = Path(data_dir)
 
@@ -101,4 +104,4 @@ def create_app(data_dir: str | Path = "data") -> FastAPI:
     return application
 
 
-app = create_app(os.getenv("NOVELDESK_DATA_DIR", "data"))
+app = create_app(os.getenv("NOVELDESK_DATA_DIR") or DEFAULT_DATA_DIR)

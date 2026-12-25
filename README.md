@@ -94,7 +94,7 @@ flowchart TD
 5. **流式展示**。同一条 HTTP 响应通过 SSE 发送聊天文字、工具记录和候选事件。`messages` 提供文字和参数分片，`updates` 校对完整调用及工具回执，`custom` 交付候选。画布按候选 ID 区分调用，按条目索引区分同一批次的稿件。部分模型只在参数完整时提供候选。
 6. **历史与保存**。检查点按执行步骤异步写入，保存原始历史、滚动摘要和覆盖边界。界面从完整历史恢复聊天记录，模型请求只展开未被摘要覆盖的消息。生成中刷新页面可能丢失尚未完成的片段。候选完成后，用户点击保存才会通过资料接口写入正式内容。
 
-详见[会话与流式事件](src/backend/application/conversations/README.md)、[上下文规则](src/backend/context/README.md)、[工具参数](src/backend/core/tools/README.md)和[设置仓储](src/backend/storage/settings/README.md)。
+详见[会话与流式事件](backend/src/noveldesk/application/conversations/README.md)、[上下文规则](backend/src/noveldesk/context/README.md)、[工具参数](backend/src/noveldesk/core/tools/README.md)和[设置仓储](backend/src/noveldesk/storage/settings/README.md)。
 
 ## 技术栈
 
@@ -111,50 +111,52 @@ flowchart TD
 
 ```text
 NovelDesk/
-├── src/
-│   ├── backend/
-│   │   ├── api/            HTTP 和 SSE 接口
-│   │   ├── application/    小说应用与会话协调
-│   │   │   ├── conversations/  预设、事件、候选流与历史
-│   │   │   └── settings/       模型、提示词与上下文设置规则
-│   │   ├── context/        资料引用、上下文组装和压缩
-│   │   ├── core/           模型适配、Agent 运行器和工具
+├── backend/
+│   ├── src/noveldesk/       Python 包
+│   │   ├── api/            HTTP 接口与 SSE
+│   │   ├── application/    小说、会话与设置协调
+│   │   ├── context/        资料引用、上下文组装与压缩
+│   │   ├── core/           模型适配、运行器与工具
 │   │   ├── storage/        数据库模型与仓储
-│   │   ├── tests/          后端回归测试（unittest）
-│   │   └── main.py        FastAPI 应用入口
-│   └── frontend/          React 网页应用
-│       ├── src/
-│       │   ├── app/        页面切换和工作区入口
-│       │   ├── features/   小说库、工作区、会话、资料、画布、设置
-│       │   ├── shared/     公共组件、请求客户端、类型与偏好
-│       │   └── main.tsx    React 入口
-│       └── tests/          前端回归测试（Vitest）
-├── AGENTS.md              维护指南与回归约定
-├── start.cmd              Windows 一键启动
-├── pyproject.toml         Python 项目配置
-└── uv.lock                Python 依赖锁文件
+│   │   └── main.py         FastAPI 入口
+│   ├── tests/              unittest 回归测试
+│   ├── pyproject.toml      Python 项目配置
+│   └── uv.lock             Python 依赖锁文件
+├── frontend/
+│   ├── src/
+│   │   ├── app/            页面切换和工作区入口
+│   │   ├── features/       小说库、工作区、会话、资料、画布、设置
+│   │   ├── shared/         公共组件、请求客户端、类型与偏好
+│   │   └── main.tsx        React 入口
+│   ├── tests/              Vitest 回归测试
+│   ├── package.json        前端脚本与依赖
+│   └── package-lock.json   npm 依赖锁文件
+├── data/                   本地运行数据，Git 忽略
+├── scripts/                数据库升级脚本
+├── AGENTS.md               维护指南与回归约定
+└── start.cmd               Windows 一键启动
 ```
 
 各模块的详细职责、API 协议及开发说明见：
 
-- [后端开发文档](src/backend/README.md)
-- [前端开发文档](src/frontend/README.md)
-- [小说及会话 API](src/backend/api/novels/README.md)
-- [模型、提示词及应用设置 API](src/backend/api/settings/README.md)
+- [后端开发文档](backend/README.md)
+- [前端开发文档](frontend/README.md)
+- [小说及会话 API](backend/src/noveldesk/api/novels/README.md)
+- [模型、提示词及应用设置 API](backend/src/noveldesk/api/settings/README.md)
 
 ### 前端状态与交互
 
-[工作区](src/frontend/src/features/workspace/README.md) 管理一本小说的共享草稿、分栏和按会话区分的引用。[聊天](src/frontend/src/features/chat/README.md) 负责发起请求、恢复历史和显示工具记录。候选事件经过工作区交给[画布](src/frontend/src/features/canvas/README.md)，同一份草稿可在多处查看。正式资料通过 TanStack Query 查询，手动保存后刷新对应缓存。未保存的编辑和撤销历史留在当前页面，刷新前请先保存。
+[工作区](frontend/src/features/workspace/README.md) 管理一本小说的共享草稿、分栏和按会话区分的引用。[聊天](frontend/src/features/chat/README.md) 负责发起请求、恢复历史和显示工具记录。候选事件经过工作区交给[画布](frontend/src/features/canvas/README.md)，同一份草稿可在多处查看。正式资料通过 TanStack Query 查询，手动保存后刷新对应缓存。未保存的编辑和撤销历史留在当前页面，刷新前请先保存。
 
 ## 开发与测试
 
-也可以在项目根目录分别启动前后端。
+前后端分别管理依赖。从仓库根目录执行以下命令。uv 在 `backend/.venv` 中以可编辑方式安装 `noveldesk`。从旧目录结构升级后，请重新安装下方的 pre-commit 钩子，并将 IDE 解释器切换到新环境。
 
 后端：
 
 ```powershell
-uv sync --locked
-uv run --locked uvicorn src.backend.main:app --host 127.0.0.1 --port 8000 --reload
+uv sync --project backend --locked
+uv run --project backend --locked uvicorn noveldesk.main:app --host 127.0.0.1 --port 8000 --reload --reload-dir backend/src
 ```
 
 API 文档位于 <http://127.0.0.1:8000/docs>。
@@ -162,7 +164,7 @@ API 文档位于 <http://127.0.0.1:8000/docs>。
 前端（另一个终端）：
 
 ```powershell
-cd src/frontend
+cd frontend
 npm ci
 npm run dev
 ```
@@ -172,12 +174,12 @@ Vite 开发服务器默认代理 API 请求至本地后端。后端采用单 wor
 验证代码时，在项目根目录运行：
 
 ```powershell
-uv run --locked ruff check .
-uv run --locked ruff format --check .
-uv run --locked python -m unittest discover -s src/backend/tests
+uv run --project backend --locked ruff check backend
+uv run --project backend --locked ruff format --check backend
+uv run --project backend --locked python -m unittest discover -s backend/tests
 ```
 
-在 `src/frontend` 目录运行：
+在 `frontend` 目录运行：
 
 ```powershell
 npm test
@@ -186,7 +188,7 @@ npm run build
 
 ## 本地数据
 
-应用启动时自动初始化默认数据目录 `data/`，其中 `noveldesk.sqlite` 保存小说资料及应用设置，`checkpoints.sqlite` 保存对话执行状态与检查点。可通过环境变量 `NOVELDESK_DATA_DIR` 设置其他目录。
+从仓库根目录或 backend 目录启动时，默认都使用仓库根目录的 `data/`，其中 `noveldesk.sqlite` 保存小说资料及应用设置，`checkpoints.sqlite` 保存对话执行状态与检查点。可通过环境变量 `NOVELDESK_DATA_DIR` 设置其他目录。
 
 API Key 当前以明文形式保存于本机业务数据库中，使用者应妥善保管数据库及备份。Git 已忽略 `data/`、SQLite 数据库、环境文件和本地依赖目录。分享项目源码时，保留这些忽略规则。
 
@@ -199,4 +201,4 @@ API Key 当前以明文形式保存于本机业务数据库中，使用者应妥
 
 ## 提交前回归测试
 
-首次克隆并安装前后端依赖后，在根目录执行 `uv run --locked pre-commit install`。每次本地提交都会运行 `src/backend/tests/` 中的 unittest 和 `src/frontend/tests/` 中的 Vitest，包括仅修改文档的提交。任一失败会中止提交。Python 改动还会运行 Ruff。可用 `uv run --locked pre-commit run --all-files` 手动检查。生产构建单独运行。维护约定见 [AGENTS.md](AGENTS.md)。
+首次克隆并安装前后端依赖后，在根目录执行 `uv run --project backend --locked pre-commit install`。每次本地提交都会运行 `backend/tests/` 中的 unittest 和 `frontend/tests/` 中的 Vitest，包括仅修改文档的提交。任一失败会中止提交。Python 改动还会运行 Ruff。可用 `uv run --project backend --locked pre-commit run --all-files` 手动检查。生产构建单独运行。维护约定见 [AGENTS.md](AGENTS.md)。

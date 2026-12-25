@@ -5,19 +5,19 @@ from unittest import IsolatedAsyncioTestCase
 
 from pydantic import ValidationError
 
-from src.backend.application.conversations.proposal_stream import _Proposal
-from src.backend.core.tools.proposals import (
+from noveldesk.application.conversations.proposal_stream import _Proposal
+from noveldesk.core.tools.proposals import (
     CardProposal,
     CardStateProposal,
     propose_setting_card_states,
     propose_setting_cards,
 )
-from src.backend.storage.database import (
+from noveldesk.storage.database import (
     create_db_engine,
     create_session_factory,
     init_db,
 )
-from src.backend.storage.novel.repository import NovelRepository
+from noveldesk.storage.novel.repository import NovelRepository
 
 
 class CardToolsTest(IsolatedAsyncioTestCase):

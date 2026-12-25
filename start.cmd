@@ -11,16 +11,16 @@ where npm.cmd >nul 2>&1 || (
     goto failed
 )
 
-if not exist "src\frontend\node_modules\.bin\vite.cmd" (
+if not exist "frontend\node_modules\.bin\vite.cmd" (
     echo Installing frontend dependencies...
-    call npm.cmd --prefix "src\frontend" ci --no-audit --no-fund
+    call npm.cmd --prefix "frontend" ci --no-audit --no-fund
     if errorlevel 1 goto failed
 )
 
 set "NOVELDESK_API_TARGET=http://127.0.0.1:8000"
-start "NovelDesk Backend" /D "%CD%" "%ComSpec%" /d /k "uv run --locked uvicorn src.backend.main:app --host 127.0.0.1 --port 8000"
+start "NovelDesk Backend" /D "%CD%" "%ComSpec%" /d /k "uv run --project backend --locked uvicorn noveldesk.main:app --host 127.0.0.1 --port 8000"
 if errorlevel 1 goto failed
-start "NovelDesk Frontend" /D "%CD%\src\frontend" "%ComSpec%" /d /k "npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort"
+start "NovelDesk Frontend" /D "%CD%\frontend" "%ComSpec%" /d /k "npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort"
 if errorlevel 1 goto failed
 
 echo After both services are ready, open http://127.0.0.1:5173/
