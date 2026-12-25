@@ -123,7 +123,11 @@ NovelDesk/
 │   │   ├── tests/          后端回归测试（unittest）
 │   │   └── main.py        FastAPI 应用入口
 │   └── frontend/          React 网页应用
-│       ├── src/            前端源码
+│       ├── src/
+│       │   ├── app/        页面切换和工作区入口
+│       │   ├── features/   小说库、工作区、会话、资料、画布、设置
+│       │   ├── shared/     公共组件、请求客户端、类型与偏好
+│       │   └── main.tsx    React 入口
 │       └── tests/          前端回归测试（Vitest）
 ├── AGENTS.md              维护指南与回归约定
 ├── start.cmd              Windows 一键启动
@@ -137,6 +141,10 @@ NovelDesk/
 - [前端开发文档](src/frontend/README.md)
 - [小说及会话 API](src/backend/api/novels/README.md)
 - [模型、提示词及应用设置 API](src/backend/api/settings/README.md)
+
+### 前端状态与交互
+
+[工作区](src/frontend/src/features/workspace/README.md) 管理一本小说的共享草稿、分栏和按会话区分的引用。[聊天](src/frontend/src/features/chat/README.md) 负责发起请求、恢复历史和显示工具记录。候选事件经过工作区交给[画布](src/frontend/src/features/canvas/README.md)，同一份草稿可在多处查看。正式资料通过 TanStack Query 查询，手动保存后刷新对应缓存。未保存的编辑和撤销历史留在当前页面，刷新前请先保存。
 
 ## 开发与测试
 

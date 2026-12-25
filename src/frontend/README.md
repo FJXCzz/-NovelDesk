@@ -107,19 +107,24 @@ npm.cmd run preview
 
 ## 代码分工
 
-入口 main.tsx 挂载查询缓存和弹窗服务。app/App.tsx 负责页面切换。src/features 下按功能分为 library、workspace、chat、canvas、materials 和 settings。src/shared 下放跨模块复用的组件、HTTP 客户端、类型、偏好存取和基础样式。测试通过实际模块路径导入。
+从 [main.tsx](src/main.tsx) 启动，先挂载 TanStack Query 缓存和统一弹窗，再由 [App.tsx](src/app/App.tsx) 切换小说库、工作区和设置。工作区按需加载。以下链接可直接进入功能说明。
 
-| 文件 | 职责 |
+| 模块 | 维护入口 |
 | --- | --- |
-| `src/App.tsx`、`Library.tsx`、`Settings.tsx` | 网页入口、小说库、全局模型配置、提示词版本和 Skills 设置入口。 |
-| `src/reasoning-presets.ts` | 模型思考强度快捷预设和手动强度文本的解析。 |
-| `src/Skills.tsx`、`AgentCapabilities.tsx` | Skill 设置页增删改查、动态工具和 Skill 选择及已保存能力展示。 |
-| `src/Workspace.tsx`、`layout.tsx` | 工作区层级和分栏。隐藏主栏时保留会话流和各视图的状态。 |
-| `src/Materials.tsx` | 分类浏览、按需加载详情和章节滚动。 |
-| `src/MarkdownContent.tsx`、`markdown.css` | 会话、资料和画布共用的 Markdown/GFM 渲染和样式。 |
-| `src/Chat.tsx`、`stream.ts` | 会话历史、发送配置、引用选择、POST SSE 解析与候选状态更新。 |
-| `src/Canvas.tsx`、`canvas-drafts.ts` | 画布候选、编辑、撤销重做、选区改写和按资料类型保存。 |
-| `src/api.ts`、`types.ts` | HTTP 状态处理和 API 数据类型。TanStack Query 管理服务端数据缓存。 |
+| [小说库](src/features/library/README.md) | Library 展示小说列表，App 负责选择小说和页面跳转。 |
+| [工作区](src/features/workspace/README.md) | Workspace 负责跨栏目操作。布局查 usePanes 和 layout，引用查 useAttachments，画布标签查 editorTabs。 |
+| [会话](src/features/chat/README.md) | Chat 组合会话列表、消息和输入框。发送与恢复查 useChat，事件解析查 stream。 |
+| [资料](src/features/materials/README.md) | Materials 按分类展示，MaterialCard 展开详情，materialApi 定义读取路径。 |
+| [画布](src/features/canvas/README.md) | Canvas 组织多份稿件，DraftEditor 编辑当前稿。候选合并查 proposals，保存查 canvas-drafts，选区改写查 useSelectionRewrite。 |
+| [设置](src/features/settings/README.md) | Settings 组合模型、提示词、Skills 和压缩参数页签。 |
+| [公共能力](src/shared/README.md) | HTTP 客户端、跨模块类型、Markdown、弹窗、偏好读写与基础样式。 |
+
+### 状态如何传递
+
+- **服务端资料**。TanStack Query 缓存小说、会话、历史和配置。保存后刷新相应查询。正式资料和画布中仍在编辑的副本分开维护。
+- **小说工作区**。每本小说有独立的草稿列表、编辑历史和视图。资料栏点击引用时，工作区按当前会话 ID 更新引用列表，聊天输入框读取同一份数据。
+- **聊天**。useChat 按会话保存输入、模型选择和运行中的回复。收到文字和工具记录时更新消息列表。候选事件通过工作区交给画布处理。切换会话后，原来的流仍按原会话 ID 写入。
+- **局部交互**。右键菜单、长消息展开、选区和表单文字由对应组件管理。部分界面偏好写入浏览器存储。刷新前请保存重要草稿，恢复聊天记录不会重建画布。
 
 后端字段和错误说明见 [小说 API](../backend/api/novels/README.md) 和 [设置 API](../backend/api/settings/README.md)。
 
