@@ -488,11 +488,7 @@ export function Chat({
             ? (item.text ? <MarkdownContent text={item.text} /> : locked && <span className="thinking"><LoaderCircle className="spin" size={15} />正在生成</span>)
             : <MarkdownContent text={item.text} />}
           {!!item.attachments?.length && <div className="chips">{item.attachments.map((attachment, i) =>
-            attachment.kind === 'chat_quote'
-              ? <span key={i} className="chat-chip"><Paperclip size={12} />{attachmentLabel(attachment, i)}</span>
-              : <button type="button" key={i} className="chat-chip" onClick={() => openAttachment(attachment)}>
-                <Paperclip size={12} />{attachmentLabel(attachment, i)}
-              </button>)}</div>}
+            <HistoryAttachment key={i} item={attachment} label={attachmentLabel(attachment, i)} openSource={openAttachment} />)}</div>}
         </article>)}
       </div>
       {activeQuote && createPortal(<button type="button" className="chat-quote-action"
@@ -716,4 +712,68 @@ function AttachmentPicker({ novelId, selected, attach, close }: {
     </div>
     <footer>已选 {selected.length} / {MAX_ATTACHMENTS}</footer>
   </section>
+}
+
+
+function HistoryAttachment({ item, label, openSource }: {
+  item: Attachment; label: string; openSource: (item: Attachment) => void
+}) {
+  const [anchor, setAnchor] = useState<DOMRect | null>(null)
+  const [expanded, setExpanded] = useState(false)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  const chip = <><Paperclip size={12} />{label}</>
+  useEffect(() => {
+    if (!anchor) return
+    const hide = () => setAnchor(null)
+    window.addEventListener('scroll', hide, true)
+    window.addEventListener('resize', hide)
+    return () => {
+      window.removeEventListener('scroll', hide, true)
+      window.removeEventListener('resize', hide)
+    }
+  }, [anchor])
+  useEffect(() => {
+    if (expanded) dialog.current?.showModal()
+  }, [expanded])
+
+  // 旧消息或仍在发送的资料可能只有定位信息，保持原有跳转行为。
+  if (item.content == null) {
+    return item.kind === 'chat_quote'
+      ? <span className="chat-chip" title="此条历史未保存原文">{chip}</span>
+      : <button type="button" className="chat-chip" onClick={() => openSource(item)}>{chip}</button>
+  }
+  const above = anchor && anchor.top > window.innerHeight / 2
+  return <>
+    <button type="button" className="chat-chip" aria-haspopup="dialog"
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'mouse') setAnchor(event.currentTarget.getBoundingClientRect())
+      }}
+      onPointerLeave={() => setAnchor(null)}
+      onClick={() => { setAnchor(null); setExpanded(true) }}>
+      {chip}
+    </button>
+    {anchor && createPortal(<div className="snapshot-tip" role="tooltip" style={{
+      left: Math.max(12, Math.min(anchor.left, window.innerWidth - 384)),
+      ...(above ? { bottom: window.innerHeight - anchor.top + 6 } : { top: anchor.bottom + 6 }),
+    }}>
+      <strong>发送时的引用 · 点击查看全文</strong>
+      <div>{item.content.slice(0, 350) || '（空内容）'}</div>
+    </div>, document.body)}
+    {expanded && createPortal(<dialog ref={dialog} className="app-dialog snapshot-dialog"
+      aria-labelledby={titleId} onClose={() => setExpanded(false)}>
+      <header>
+        <h2 id={titleId}>{label}</h2>
+        <button type="button" aria-label="关闭" onClick={() => dialog.current?.close()}><X size={16} /></button>
+      </header>
+      <section><MarkdownContent text={item.content || '（空内容）'} /></section>
+      <footer>
+        <small>发送时的引用快照</small>
+        {item.kind !== 'chat_quote' && <button type="button" onClick={() => {
+          dialog.current?.close()
+          openSource(item)
+        }}>{item.draft ? '打开画布稿件' : '打开当前资料'}</button>}
+      </footer>
+    </dialog>, document.body)}
+  </>
 }
