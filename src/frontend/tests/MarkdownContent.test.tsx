@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { MarkdownContent } from './MarkdownContent'
+import { MarkdownContent } from '../src/MarkdownContent'
 
 describe('共用 Markdown 渲染', () => {
   it('渲染标题、强调、引用、列表和普通换行', () => {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { extractEvents, streamChat, updateProposals, type ChatEvent, type ProposalEvent } from './stream'
+import { extractEvents, streamChat, updateProposals, type ChatEvent, type ProposalEvent } from '../src/stream'
 
 const signal = new AbortController().signal
 const body = { text: '写一章' }

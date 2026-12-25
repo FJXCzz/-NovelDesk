@@ -60,9 +60,11 @@ NovelDesk/
 │   │   ├── context/        资料引用、上下文组装和压缩
 │   │   ├── core/           模型适配、Agent 运行器和工具
 │   │   ├── storage/        数据库模型与仓储
+│   │   ├── tests/          后端回归测试（unittest）
 │   │   └── main.py        FastAPI 应用入口
 │   └── frontend/          React 网页应用
-├── tests/                 后端测试
+│       ├── src/            前端源码
+│       └── tests/          前端回归测试（Vitest）
 ├── start.cmd              Windows 一键启动
 ├── pyproject.toml         Python 项目配置
 └── uv.lock                Python 依赖锁文件
@@ -103,7 +105,7 @@ Vite 开发服务器默认代理 API 请求至本地后端。后端采用单 wor
 ```powershell
 uv run --locked ruff check .
 uv run --locked ruff format --check .
-uv run --locked python -m unittest discover -s tests
+uv run --locked python -m unittest discover -s src/backend/tests
 ```
 
 在 `src/frontend` 目录运行：
@@ -126,4 +128,4 @@ NovelDesk 当前面向本地个人写作使用，并持续完善创作流程、�
 
 ## 提交前回归测试
 
-首次克隆并安装前后端依赖后，在根目录执行 `uv run --locked pre-commit install`。每次本地提交都会运行后端 tests 目录的 unittest 和前端 Vitest，包括仅修改文档的提交。任一失败会中止提交。Python 改动还会运行 Ruff。可用 `uv run --locked pre-commit run --all-files` 手动检查。生产构建单独运行。
+首次克隆并安装前后端依赖后，在根目录执行 `uv run --locked pre-commit install`。每次本地提交都会运行`src/backend/tests/` 中的 unittest 和 `src/frontend/tests/` 中的 Vitest，包括仅修改文档的提交。任一失败会中止提交。Python 改动还会运行 Ruff。可用 `uv run --locked pre-commit run --all-files` 手动检查。生产构建单独运行。

@@ -13,7 +13,7 @@ repos:
         types: [python]
       - id: backend-regression
         name: Backend regression tests
-        entry: uv run --locked python -m unittest discover -s tests
+        entry: uv run --locked python -m unittest discover -s src/backend/tests
         language: system
         pass_filenames: false
         always_run: true

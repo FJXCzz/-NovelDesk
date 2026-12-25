@@ -6,6 +6,10 @@
 
 各包的职责见 [API](api/README.md)、[应用层](application/README.md)、[上下文](context/README.md)、[Agent 核心](core/README.md) 和 [存储](storage/README.md)。代码行为变更时，同步更新对应包的 README。
 
+## 回归测试
+
+后端测试集中放在 [tests/](tests/)，文件名使用 `test_*.py`。从项目根目录运行 `uv run --locked python -m unittest discover -s src/backend/tests -v`。测试覆盖设定卡工具、上下文压缩、工具调用事件和历史恢复。若继续划分子目录，给子目录添加 `__init__.py`，确保 Python 3.12 的 unittest 能递归发现测试。
+
 ## 启动和请求流程
 
 在项目根目录先运行 `uv sync`，再运行上面的启动命令，打开 `http://127.0.0.1:8000/docs`。可以通过设置接口创建模型配置并设为默认，再创建小说和发送消息。生成请求使用该模型配置中保存的 API Key。
