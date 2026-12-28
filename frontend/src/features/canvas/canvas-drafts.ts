@@ -68,16 +68,34 @@ export function useDraftEdits() {
     })
   }
 
-  function remove(key: string) {
-    clearTargets(key)
-    setHistories((current) => {
+  function remove(keys: ReadonlySet<string>) {
+    function withoutRemoved<T>(current: Record<string, T>) {
       const next = { ...current }
-      delete next[key]
+      for (const key of keys) delete next[key]
       return next
-    })
+    }
+    setChoices(withoutRemoved)
+    setHistories(withoutRemoved)
+  }
+
+  // 所有视图共用这把锁，队列中尚未开始请求的草稿也要保护。
+  const batching = useRef(false)
+  function startBatch(keys: string[]) {
+    if (batching.current || savingRef.current.size || !keys.length) return false
+    batching.current = true
+    savingRef.current = new Set(keys)
+    setSaving(new Set(keys))
+    return true
+  }
+
+  function finishBatch() {
+    batching.current = false
+    savingRef.current.clear()
+    setSaving(new Set())
   }
 
   function startSave(key: string) {
+    if (batching.current) return false
     if (savingRef.current.has(key)) return false
     savingRef.current.add(key)
     setSaving(new Set(savingRef.current))
@@ -89,7 +107,14 @@ export function useDraftEdits() {
     setSaving(new Set(savingRef.current))
   }
 
-  return { snapshot, change, travel, remove, targetChoices, chooseTarget, clearTargets, startSave, finishSave, saving }
+  return { snapshot, change, travel, remove, targetChoices, chooseTarget, clearTargets, startSave, finishSave, startBatch, finishBatch, saving }
+}
+
+export function saveOptions({ card, volume }: SaveChoices) {
+  return {
+    cardId: card ? Number(card) : undefined,
+    volumeId: volume === 'none' ? null : volume ? Number(volume) : undefined,
+  }
 }
 
 export function officialId(draft: Draft): number | undefined {

@@ -2,7 +2,7 @@ import { useState, type Dispatch, type SetStateAction } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Eye, BookOpen, LoaderCircle, Paperclip, Redo2, Save, Trash2, Undo2 } from 'lucide-react'
 import { api, novelPath } from '../../shared/api/client'
-import { draftAttachment, draftTitle, officialId, saveDraft, updateAfterSave } from './canvas-drafts'
+import { draftAttachment, draftTitle, officialId, saveDraft, saveOptions, updateAfterSave } from './canvas-drafts'
 import { MarkdownContent } from '../../shared/components/MarkdownContent'
 import { fieldFor, kinds, type Attachment, type Card, type Draft, type Kind, type Novel, type Volume } from '../../shared/types'
 import { cardKinds, Feedback, IconButton } from '../../shared/components/ui'
@@ -48,16 +48,13 @@ export function DraftEditor({ novel, draft, edits, updateDrafts, discard, attach
     queryFn: () => api<Volume[]>(novelPath(novel.id) + '/volumes'),
     enabled: draft.kind === 'chapter_outline' && editing,
   })
-  const canSave = editing && !saving && (snapshot.dirty || draft.status !== 'saved')
+  const canSave = editing && !edits.saving.size && (snapshot.dirty || draft.status !== 'saved')
 
   async function save() {
     if (!canSave || !edits.startSave(draft.key)) return
     setError(null)
     try {
-      const saved = await saveDraft(novel.id, draft, data, {
-        cardId: targetCard ? Number(targetCard) : undefined,
-        volumeId: targetVolume === 'none' ? null : targetVolume ? Number(targetVolume) : undefined,
-      })
+      const saved = await saveDraft(novel.id, draft, data, saveOptions(edits.targetChoices(draft.key)))
       updateDrafts((current) => updateAfterSave(current, saved))
       edits.clearTargets(draft.key)
       void client.invalidateQueries({ queryKey: ['novel', novel.id] })

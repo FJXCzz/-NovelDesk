@@ -9,7 +9,7 @@ import { WorkbenchLayout, paneOrder } from './layout'
 import { Materials } from '../materials/Materials'
 import { kinds, type Attachment, type Chapter, type Draft, type DraftData, type Kind, type Novel, type Resource, type Volume } from '../../shared/types'
 import { Feedback, IconButton, Split } from '../../shared/components/ui'
-import { openTab, closeTab, type EditorView } from './editorTabs'
+import { openTab, closeTab, removeTabs, type EditorView } from './editorTabs'
 import { useAttachments } from './useAttachments'
 import { usePanes } from './usePanes'
 import { updateProposals, finishProposals } from '../canvas/proposals'
@@ -51,6 +51,13 @@ export function Workspace({ novel, novels, chooseNovel, onDelete }: {
 
   const { visible, layoutRoot, enable, toggle } = usePanes(novel.id, materialFocus)
   const { attachments, setAttachments, attach } = useAttachments(selected, setNotice, enable)
+
+  function removeDrafts(keys: string[]) {
+    const removed = new Set(keys)
+    setDrafts((current) => current.filter((item) => !removed.has(item.key)))
+    setCanvasViews((views) => removeTabs(views, removed))
+    edits.remove(removed)
+  }
 
   function openDraft(key: string) {
     const existingView = canvasViews.find((view) => view.tabs.includes(key))
@@ -233,6 +240,7 @@ export function Workspace({ novel, novels, chooseNovel, onDelete }: {
                   setCanvasViews((current) => current.map((entry) => entry.id === id ? openTab(entry, key) : entry))
                 }}
                 close={(key) => setCanvasViews((current) => current.map((entry) => entry.id === id ? closeTab(entry, key) : entry))}
+                removeDrafts={removeDrafts} notify={setNotice}
                 updateDrafts={setDrafts} edits={edits} attach={selected ? attach : undefined} onFocus={() => setActiveView(id)} />
             }} />
         </section>,

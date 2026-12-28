@@ -1,6 +1,8 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react'
-import { Archive, ChevronDown, FileText, X } from 'lucide-react'
-import { draftTitle, groupKey } from './canvas-drafts'
+import { useQueryClient } from '@tanstack/react-query'
+import { Archive, ChevronDown, FileText, Save, ListMinus, X } from 'lucide-react'
+import { planBatch, saveBatch } from './batch-actions'
+import { draftTitle, groupKey, updateAfterSave } from './canvas-drafts'
 import { useDialog } from '../../shared/components/Dialogs'
 import { kindKeys, kinds, type Attachment, type Draft, type Kind, type Novel } from '../../shared/types'
 import { IconButton } from '../../shared/components/ui'
@@ -14,6 +16,8 @@ type Section = Kind | 'all'
 type CanvasProps = {
   novel: Novel
   drafts: Draft[]
+  removeDrafts: (keys: string[]) => void
+  notify: (message: string) => void
   tabs: string[]
   active: string | null
   open: (key: string) => void
@@ -25,8 +29,9 @@ type CanvasProps = {
   onFocus?: () => void
 }
 
-export function CanvasView({ novel, drafts, tabs, active, open, close, updateDrafts, edits, attach, showSaved, onFocus }: CanvasProps) {
+export function CanvasView({ novel, drafts, removeDrafts, notify, tabs, active, open, close, updateDrafts, edits, attach, showSaved, onFocus }: CanvasProps) {
   const openDialog = useDialog()
+  const client = useQueryClient()
   const [section, setSection] = useState<Section>('all')
   const [listOpen, setListOpen] = useState(true)
   const activeDraft = drafts.find((draft) => draft.key === active)
@@ -42,9 +47,48 @@ export function CanvasView({ novel, drafts, tabs, active, open, close, updateDra
       action: '移除', danger: true,
     })
     if (result === null) return
-    updateDrafts((current) => current.filter((item) => item.key !== draft.key))
-    edits.remove(draft.key)
-    close(draft.key)
+    removeDrafts([draft.key])
+  }
+
+  const plan = section === 'all' ? null : planBatch(section, drafts, edits)
+  const busy = edits.saving.size > 0
+
+  async function saveAll() {
+    if (!plan || section === 'all' || busy) return
+    const { queue, conflicts } = plan
+    if (!edits.startBatch(queue.map(({ draft }) => draft.key))) return
+    const label = kinds[section]
+    let count = 0
+    notify(label + ' · 正在保存 0/' + queue.length)
+    try {
+      const failures = await saveBatch(novel.id, queue, (saved) => {
+        updateDrafts((current) => updateAfterSave(current, saved))
+        edits.clearTargets(saved.key)
+        notify(label + ' · 已保存 ' + (++count) + '/' + queue.length)
+      })
+      const summary = [label + ' · 保存成功 ' + count + ' 份']
+      if (conflicts.length) summary.push('跳过冲突 ' + conflicts.length + ' 份')
+      if (failures.length) summary.push('失败 ' + failures.length + ' 份（' + failures.slice(0, 2).join('；') + '）')
+      notify(summary.join('，'))
+    } finally {
+      edits.finishBatch()
+      if (count) {
+        void client.invalidateQueries({ queryKey: ['novel', novel.id] })
+        if (section === 'overview') void client.invalidateQueries({ queryKey: ['novels'] })
+      }
+    }
+  }
+
+  async function clearSaved() {
+    if (!plan || section === 'all' || busy || !plan.clean.length) return
+    const result = await openDialog({
+      title: '清除已保存的' + kinds[section],
+      description: '从画布移除 ' + plan.clean.length + ' 份已保存稿件及其撤销记录。小说资料和未保存的修改都会保留。',
+      action: '清除',
+    })
+    if (result === null) return
+    removeDrafts(plan.clean)
+    notify('已从画布清除 ' + plan.clean.length + ' 份' + kinds[section] + '，小说资料已保留。')
   }
 
   function openDraft(key: string) {
@@ -63,7 +107,18 @@ export function CanvasView({ novel, drafts, tabs, active, open, close, updateDra
         <button type="button" aria-pressed={section === 'all'} onClick={() => setSection('all')}>全部</button>
         {kindKeys.map((kind) => <button type="button" key={kind} aria-pressed={section === kind} onClick={() => setSection(kind)}>{kinds[kind]}</button>)}
       </div>
-      <DraftList drafts={drafts} section={section} active={active} open={openDraft} edits={edits} />
+      {plan && <div className="canvas-batch">
+        <button type="button" disabled={busy || !plan.queue.length} onClick={() => void saveAll()}>
+          <Save size={14} />保存全部 · {plan.queue.length}
+        </button>
+        <button type="button" disabled={busy || !plan.clean.length} onClick={() => void clearSaved()}>
+          <ListMinus size={14} />清除已保存 · {plan.clean.length}
+        </button>
+        {!!plan.conflicts.length && <small role="status">
+          {plan.conflicts.length} 份稿件目标重复，请单独选稿保存。
+        </small>}
+      </div>}
+      <DraftList drafts={drafts} section={section} active={active} conflicts={new Set(plan?.conflicts.map(({ draft }) => draft.key))} open={openDraft} edits={edits} />
     </div>}
     {tabDrafts.length > 0 && <div className="canvas-tabs" aria-label="打开的稿件">
       {tabDrafts.map((draft) => <div className={'canvas-tab' + (draft.key === active ? ' is-active' : '')} key={draft.key}>
@@ -79,7 +134,8 @@ export function CanvasView({ novel, drafts, tabs, active, open, close, updateDra
   </section>
 }
 
-function DraftList({ drafts, section, active, open, edits }: {
+function DraftList({ drafts, section, active, open, edits, conflicts }: {
+  conflicts: Set<string>
   drafts: Draft[]
   section: Section
   active: string | null
@@ -107,7 +163,7 @@ function DraftList({ drafts, section, active, open, edits }: {
         return <button className="canvas-draft-row" type="button" key={draft.key} aria-pressed={draft.key === active} onClick={() => open(draft.key)}>
           <FileText size={15} />
           <span className="canvas-item-name">{group.length > 1 ? `v${index + 1} · ${draftTitle(draft, snapshot.data)}` : draftTitle(draft, snapshot.data)}</span>
-          <span className={'canvas-state ' + draft.status}>{snapshot.dirty ? '未保存' : stateLabel[draft.status]}</span>
+          <span className={'canvas-state ' + draft.status}>{edits.saving.has(draft.key) ? '保存中' : conflicts.has(draft.key) ? '需选稿' : snapshot.dirty ? '未保存' : stateLabel[draft.status]}</span>
         </button>
       })}
     </div>)}
